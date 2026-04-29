@@ -24,7 +24,7 @@
             <FluentStack Orientation="Orientation.Horizontal" HorizontalGap="16">
                 <FluentProgress Value="@step.Progress" Max="100" Style="width: 200px;" />
                 <FluentLabel>@step.Name</FluentLabel>
-                <FluentBadge>@step.Status</FluentBadge>
+                <FluentBadge Appearance="Appearance.Neutral">@step.Status</FluentBadge>
                 <FluentLabel>影响行数: @step.RowsAffected</FluentLabel>
             </FluentStack>
         }

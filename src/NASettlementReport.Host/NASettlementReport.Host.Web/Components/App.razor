@@ -9,6 +9,9 @@
     <link rel="stylesheet" href="_content/NASettlementReport.Host.Shared/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="_content/NASettlementReport.Host.Shared/app.css" />
     <link rel="stylesheet" href="NASettlementReport.Host.Web.styles.css" />
+    <!-- FluentUI CSS -->
+    <link rel="stylesheet" href="_content/Microsoft.FluentUI.AspNetCore.Components/css/reboot.css" />
+    <link rel="stylesheet" href="_content/Microsoft.FluentUI.AspNetCore.Components/Microsoft.FluentUI.AspNetCore.Components.css" />
     <ImportMap />
     <link rel="icon" type="image/png" href="_content/NASettlementReport.Host.Shared/favicon.png" />
     <HeadOutlet @rendermode="InteractiveServer" />
@@ -18,6 +21,8 @@
     <Routes @rendermode="InteractiveServer" />
     <ReconnectModal />
     <script src="@Assets["_framework/blazor.web.js"]"></script>
+    <!-- FluentUI JS -->
+    <script src="_content/Microsoft.FluentUI.AspNetCore.Components/Microsoft.FluentUI.AspNetCore.Components.lib.module.js" type="module"></script>
 </body>
 
 </html>
