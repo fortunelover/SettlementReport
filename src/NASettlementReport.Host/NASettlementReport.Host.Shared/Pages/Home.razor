@@ -1,12 +1,87 @@
-﻿@page "/"
+@page "/"
 @using NASettlementReport.Host.Shared.Services
 @inject IFormFactor FormFactor
 
-<PageTitle>Home</PageTitle>
+<PageTitle>北美结算报告系统 - 概览</PageTitle>
 
-<h1>Hello, world!</h1>
+<FluentCard Style="margin-bottom: 16px;">
+    <h2>北美结算报告系统</h2>
+    <p>基于 .NET 10 + Blazor.Maui + Microsoft.FluentUI 的跨平台应用</p>
+    <FluentBadge Appearance="Appearance.Filled" Color="Color.Success">运行于 @factor</FluentBadge>
+    <FluentBadge Appearance="Appearance.Filled" Color="Color.Info">平台: @platform</FluentBadge>
+</FluentCard>
 
-Welcome to your new app running on <em>@factor</em> using <em>@platform</em>.
+<FluentStack Orientation="Orientation.Horizontal" HorizontalGap="16">
+    <FluentCard Style="width: 300px;">
+        <h3>计算流程</h3>
+        <p>执行7步骤结算报告计算流程</p>
+        <FluentButton Appearance="Appearance.Accent" Href="/calculate">
+            开始计算
+        </FluentButton>
+    </FluentCard>
+
+    <FluentCard Style="width: 300px;">
+        <h3>数据管理</h3>
+        <p>管理结算报告、配送货件数据</p>
+        <FluentButton Appearance="Appearance.Accent" Href="/data/settlement">
+            数据管理
+        </FluentButton>
+    </FluentCard>
+
+    <FluentCard Style="width: 300px;">
+        <h3>报表输出</h3>
+        <p>查看和导出汇总报表</p>
+        <FluentButton Appearance="Appearance.Accent" Href="/report/summary">
+            查看报表
+        </FluentButton>
+    </FluentCard>
+</FluentStack>
+
+<FluentCard Style="margin-top: 16px;">
+    <h3>业务流程说明</h3>
+    <FluentTable>
+        <FluentTableHeader>
+            <FluentTableCell>步骤</FluentTableCell>
+            <FluentTableCell>名称</FluentTableCell>
+            <FluentTableCell>说明</FluentTableCell>
+        </FluentTableHeader>
+        <FluentTableRow>
+            <FluentTableCell>Step 1</FluentTableCell>
+            <FluentTableCell>数据预处理</FluentTableCell>
+            <FluentTableCell>站点映射、类目映射</FluentTableCell>
+        </FluentTableRow>
+        <FluentTableRow>
+            <FluentTableCell>Step 2</FluentTableCell>
+            <FluentTableCell>费率计算</FluentTableCell>
+            <FluentTableCell>佣金率、配送费率计算</FluentTableCell>
+        </FluentTableRow>
+        <FluentTableRow>
+            <FluentTableCell>Step 3</FluentTableCell>
+            <FluentTableCell>时间回填</FluentTableCell>
+            <FluentTableCell>配送回填结算时间</FluentTableCell>
+        </FluentTableRow>
+        <FluentTableRow>
+            <FluentTableCell>Step 4</FluentTableCell>
+            <FluentTableCell>配送时间回填</FluentTableCell>
+            <FluentTableCell>结算回填配送时间</FluentTableCell>
+        </FluentTableRow>
+        <FluentTableRow>
+            <FluentTableCell>Step 5</FluentTableCell>
+            <FluentTableCell>预估生成</FluentTableCell>
+            <FluentTableCell>生成预估结算报告</FluentTableCell>
+        </FluentTableRow>
+        <FluentTableRow>
+            <FluentTableCell>Step 6</FluentTableCell>
+            <FluentTableCell>状态标记</FluentTableCell>
+            <FluentTableCell>标记已预估状态</FluentTableCell>
+        </FluentTableRow>
+        <FluentTableRow>
+            <FluentTableCell>Step 7</FluentTableCell>
+            <FluentTableCell>汇总生成</FluentTableCell>
+            <FluentTableCell>生成最终版汇总报表</FluentTableCell>
+        </FluentTableRow>
+    </FluentTable>
+</FluentCard>
 
 @code {
     private string factor => FormFactor.GetFormFactor();

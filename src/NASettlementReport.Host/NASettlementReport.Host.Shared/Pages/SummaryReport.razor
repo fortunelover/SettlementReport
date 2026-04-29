@@ -1,0 +1,124 @@
+@page "/report/summary"
+@layout MainLayout
+
+<PageTitle>汇总报表</PageTitle>
+
+<FluentCard Style="margin-bottom: 16px;">
+    <h2>汇总报表</h2>
+    <p>查看最终生成的汇总报表数据</p>
+</FluentCard>
+
+<FluentCard Style="margin-bottom: 16px;">
+    <FluentStack Orientation="Orientation.Horizontal" HorizontalGap="16">
+        <FluentDatePicker Label="开始日期" Value="@startDate" />
+        <FluentButton Appearance="Appearance.Accent" OnClick="LoadData">
+            查询
+        </FluentButton>
+        <FluentButton Appearance="Appearance.Outline">
+            导出Excel
+        </FluentButton>
+    </FluentStack>
+</FluentCard>
+
+<FluentStack Orientation="Orientation.Horizontal" HorizontalGap="16" Style="margin-bottom: 16px;">
+    <FluentCard Style="width: 200px;">
+        <h4>实际数据</h4>
+        <h2>@actualCount</h2>
+        <FluentLabel>记录数</FluentLabel>
+    </FluentCard>
+    <FluentCard Style="width: 200px;">
+        <h4>预估数据</h4>
+        <h2>@estimateCount</h2>
+        <FluentLabel>记录数</FluentLabel>
+    </FluentCard>
+    <FluentCard Style="width: 200px;">
+        <h4>总销售额</h4>
+        <h2>@totalSales.ToString("F2")</h2>
+        <FluentLabel>USD</FluentLabel>
+    </FluentCard>
+</FluentStack>
+
+@if (summaryData.Any())
+{
+    <FluentTable Items="summaryData.AsQueryable()">
+        <FluentTableHeader>
+            <FluentTableCell>站点</FluentTableCell>
+            <FluentTableCell>订单号</FluentTableCell>
+            <FluentTableCell>SKU</FluentTableCell>
+            <FluentTableCell>数量</FluentTableCell>
+            <FluentTableCell>销售额</FluentTableCell>
+            <FluentTableCell>佣金费</FluentTableCell>
+            <FluentTableCell>配送费</FluentTableCell>
+            <FluentTableCell>总计</FluentTableCell>
+            <FluentTableCell>数据来源</FluentTableCell>
+        </FluentTableHeader>
+        @foreach (var item in summaryData)
+        {
+            <FluentTableRow>
+                <FluentTableCell>@item.SiteCode</FluentTableCell>
+                <FluentTableCell>@item.OrderId</FluentTableCell>
+                <FluentTableCell>@item.Sku</FluentTableCell>
+                <FluentTableCell>@item.Qty</FluentTableCell>
+                <FluentTableCell>@item.ProductSales</FluentTableCell>
+                <FluentTableCell>@item.CommissionFee</FluentTableCell>
+                <FluentTableCell>@item.DeliveryFee</FluentTableCell>
+                <FluentTableCell>@item.Total</FluentTableCell>
+                <FluentTableCell>
+                    <FluentBadge Appearance="Appearance.Filled">@item.DataSource</FluentBadge>
+                </FluentTableCell>
+            </FluentTableRow>
+        }
+    </FluentTable>
+}
+
+@code {
+    private DateTime? startDate = new DateTime(2026, 4, 1);
+    private int actualCount = 12345;
+    private int estimateCount = 5678;
+    private decimal totalSales = 891234.56m;
+
+    private List<SettlementReportSummaryModel> summaryData = new();
+
+    private Color GetDataSourceColor(string dataSource) => dataSource switch
+    {
+        "实际" => Color.Success,
+        "预估" => Color.Warning,
+        _ => Color.Neutral
+    };
+
+    private void LoadData()
+    {
+        summaryData = new List<SettlementReportSummaryModel>
+        {
+            new SettlementReportSummaryModel
+            {
+                SiteCode = "US",
+                OrderId = "123-456-789",
+                Sku = "SKU001",
+                Qty = 1,
+                ProductSales = 29.99m,
+                CommissionFee = 4.50m,
+                DeliveryFee = 3.00m,
+                Total = 22.49m,
+                DataSource = "实际"
+            },
+            new SettlementReportSummaryModel
+            {
+                SiteCode = "CA",
+                OrderId = "234-567-890",
+                Sku = "SKU002",
+                Qty = 2,
+                ProductSales = 59.98m,
+                CommissionFee = 7.20m,
+                DeliveryFee = 5.00m,
+                Total = 47.78m,
+                DataSource = "预估"
+            },
+        };
+    }
+
+    protected override void OnInitialized()
+    {
+        LoadData();
+    }
+}

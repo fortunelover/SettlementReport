@@ -1,0 +1,118 @@
+@page "/calculate"
+@layout MainLayout
+
+<PageTitle>执行计算</PageTitle>
+
+<FluentCard Style="margin-bottom: 16px;">
+    <h2>结算报告计算流程</h2>
+    <p>选择参数并执行完整的计算流程</p>
+</FluentCard>
+
+<FluentCard Style="margin-bottom: 16px;">
+    <h3>参数配置</h3>
+    <FluentStack Orientation="Orientation.Horizontal" HorizontalGap="16">
+        <FluentDatePicker Label="开始日期" Value="@startDate" />
+        <FluentTextField Label="站点" Value="@selectedSiteOption" />
+    </FluentStack>
+</FluentCard>
+
+<FluentCard Style="margin-bottom: 16px;">
+    <h3>步骤进度</h3>
+    <FluentStack Orientation="Orientation.Vertical" VerticalGap="8">
+        @foreach (var step in calculationSteps)
+        {
+            <FluentStack Orientation="Orientation.Horizontal" HorizontalGap="16">
+                <FluentProgress Value="@step.Progress" Max="100" Style="width: 200px;" />
+                <FluentLabel>@step.Name</FluentLabel>
+                <FluentBadge>@step.Status</FluentBadge>
+                <FluentLabel>影响行数: @step.RowsAffected</FluentLabel>
+            </FluentStack>
+        }
+    </FluentStack>
+</FluentCard>
+
+<FluentStack Orientation="Orientation.Horizontal" HorizontalGap="16">
+    <FluentButton Appearance="Appearance.Accent" OnClick="StartCalculation">
+        开始计算
+    </FluentButton>
+    <FluentButton Appearance="Appearance.Outline" OnClick="StopCalculation">
+        停止
+    </FluentButton>
+    <FluentButton Appearance="Appearance.Outline" OnClick="ResetCalculation">
+        重置
+    </FluentButton>
+</FluentStack>
+
+@if (isRunning)
+{
+    <FluentCard Style="margin-top: 16px; background-color: #e3f2fd;">
+        <p>计算正在执行中，请等待...</p>
+    </FluentCard>
+}
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <FluentCard Style="margin-top: 16px; background-color: #ffebee;">
+        <p style="color: red;">@errorMessage</p>
+    </FluentCard>
+}
+
+@code {
+    private DateTime? startDate = DateTime.Now;
+    private string selectedSiteOption = "US,CA,MX,BR_HK";
+    private bool isRunning = false;
+    private string? errorMessage;
+
+    private List<StepProgressModel> calculationSteps = new()
+    {
+        new StepProgressModel { Name = "Step 1: 数据预处理", Progress = 0, Status = "待执行" },
+        new StepProgressModel { Name = "Step 2: 费率计算", Progress = 0, Status = "待执行" },
+        new StepProgressModel { Name = "Step 3: 配送回填", Progress = 0, Status = "待执行" },
+        new StepProgressModel { Name = "Step 4: 结算回填", Progress = 0, Status = "待执行" },
+        new StepProgressModel { Name = "Step 5: 预估生成", Progress = 0, Status = "待执行" },
+        new StepProgressModel { Name = "Step 6: 状态标记", Progress = 0, Status = "待执行" },
+        new StepProgressModel { Name = "Step 7: 汇总生成", Progress = 0, Status = "待执行" },
+    };
+
+    private async Task StartCalculation()
+    {
+        isRunning = true;
+        errorMessage = null;
+
+        foreach (var step in calculationSteps)
+        {
+            step.Status = "执行中";
+            step.Progress = 50;
+            await Task.Delay(500);
+            step.Progress = 100;
+            step.Status = "完成";
+            step.RowsAffected = Random.Shared.Next(1000, 50000);
+        }
+
+        isRunning = false;
+    }
+
+    private void StopCalculation()
+    {
+        isRunning = false;
+    }
+
+    private void ResetCalculation()
+    {
+        foreach (var step in calculationSteps)
+        {
+            step.Progress = 0;
+            step.Status = "待执行";
+            step.RowsAffected = 0;
+        }
+        errorMessage = null;
+    }
+
+    private class StepProgressModel
+    {
+        public string Name { get; set; } = "";
+        public int Progress { get; set; }
+        public string Status { get; set; } = "待执行";
+        public int RowsAffected { get; set; }
+    }
+}

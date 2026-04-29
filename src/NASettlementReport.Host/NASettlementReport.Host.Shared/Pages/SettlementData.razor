@@ -1,0 +1,109 @@
+@page "/data/settlement"
+@layout MainLayout
+
+<PageTitle>结算报告数据</PageTitle>
+
+<FluentCard Style="margin-bottom: 16px;">
+    <h2>结算报告数据管理</h2>
+    <p>查看和管理结算报告数据</p>
+</FluentCard>
+
+<FluentCard Style="margin-bottom: 16px;">
+    <FluentStack Orientation="Orientation.Horizontal" HorizontalGap="16">
+        <FluentDatePicker Label="开始日期" Value="@startDate" />
+        <FluentButton Appearance="Appearance.Accent" OnClick="LoadData">
+            查询数据
+        </FluentButton>
+        <FluentButton Appearance="Appearance.Outline">
+            导入数据
+        </FluentButton>
+    </FluentStack>
+</FluentCard>
+
+@if (settlementData.Any())
+{
+    <FluentTable Items="settlementData.AsQueryable()">
+        <FluentTableHeader>
+            <FluentTableCell>站点</FluentTableCell>
+            <FluentTableCell>订单号</FluentTableCell>
+            <FluentTableCell>SKU</FluentTableCell>
+            <FluentTableCell>类型</FluentTableCell>
+            <FluentTableCell>数量</FluentTableCell>
+            <FluentTableCell>销售额</FluentTableCell>
+            <FluentTableCell>类目</FluentTableCell>
+            <FluentTableCell>佣金率</FluentTableCell>
+            <FluentTableCell>数据来源</FluentTableCell>
+        </FluentTableHeader>
+        @foreach (var item in settlementData)
+        {
+            <FluentTableRow>
+                <FluentTableCell>@item.SiteCode</FluentTableCell>
+                <FluentTableCell>@item.OrderId</FluentTableCell>
+                <FluentTableCell>@item.Sku</FluentTableCell>
+                <FluentTableCell>@item.OrderType</FluentTableCell>
+                <FluentTableCell>@item.Qty</FluentTableCell>
+                <FluentTableCell>@item.ProductSales</FluentTableCell>
+                <FluentTableCell>@item.Category</FluentTableCell>
+                <FluentTableCell>@item.CommissionRate</FluentTableCell>
+                <FluentTableCell>
+                    <FluentBadge Appearance="Appearance.Filled">@item.DataSource</FluentBadge>
+                </FluentTableCell>
+            </FluentTableRow>
+        }
+    </FluentTable>
+}
+
+<FluentStack Orientation="Orientation.Horizontal" Style="margin-top: 16px;">
+    <FluentLabel>总记录数: @settlementData.Count</FluentLabel>
+</FluentStack>
+
+@code {
+    private DateTime? startDate = new DateTime(2026, 4, 1);
+
+    private List<SettlementReportModel> settlementData = new();
+
+    private Color GetDataSourceColor(string dataSource) => dataSource switch
+    {
+        "实际" => Color.Success,
+        "预估" => Color.Warning,
+        _ => Color.Neutral
+    };
+
+    private void LoadData()
+    {
+        settlementData = new List<SettlementReportModel>
+        {
+            new SettlementReportModel
+            {
+                SiteCode = "US",
+                OrderId = "123-456-789",
+                Sku = "SKU001",
+                OrderType = "Order",
+                Qty = 1,
+                ProductSales = 29.99m,
+                Category = "电子产品",
+                CommissionRate = 0.15m,
+                StartTime = startDate ?? DateTime.Now,
+                DataSource = "实际"
+            },
+            new SettlementReportModel
+            {
+                SiteCode = "CA",
+                OrderId = "234-567-890",
+                Sku = "SKU002",
+                OrderType = "Order",
+                Qty = 2,
+                ProductSales = 59.98m,
+                Category = "家居用品",
+                CommissionRate = 0.12m,
+                StartTime = startDate ?? DateTime.Now,
+                DataSource = "预估"
+            },
+        };
+    }
+
+    protected override void OnInitialized()
+    {
+        LoadData();
+    }
+}

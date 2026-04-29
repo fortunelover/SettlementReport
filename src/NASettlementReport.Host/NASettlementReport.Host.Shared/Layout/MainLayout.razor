@@ -1,23 +1,19 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
 
-<div class="page">
-    <div class="sidebar">
+<FluentLayout>
+    <FluentHeader>
+        <h3 style="margin: 0;">北美结算报告系统</h3>
+    </FluentHeader>
+
+    <FluentDrawer Width="200">
         <NavMenu />
-    </div>
+    </FluentDrawer>
 
-    <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
-        </div>
+    <FluentMain Style="padding: 16px; margin-left: 200px;">
+        @Body
+    </FluentMain>
 
-        <article class="content px-4">
-            @Body
-        </article>
-    </main>
-</div>
-
-<div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
-</div>
+    <FluentFooter Style="text-align: center; padding: 8px;">
+        <span>状态: 就绪</span>
+    </FluentFooter>
+</FluentLayout>
