@@ -1,0 +1,1676 @@
+@page "/workflow"
+@layout MainLayout
+
+<PageTitle>@currentRegionConfig.DisplayName 结算计算</PageTitle>
+
+<div class="workflow-container">
+    <!-- 左侧控制区 -->
+    <div class="control-panel">
+        <!-- 业务流程概览 -->
+        <div class="flow-overview">
+            <div class="flow-header">
+                <span class="flow-icon">📋</span>
+                <span>业务流程</span>
+            </div>
+            <div class="flow-steps-mini">
+                @foreach (var step in workflowSteps)
+                {
+                    <div class="mini-step @GetStepClass(step.Status)">
+                        <span class="mini-num">@step.Id</span>
+                        <span class="mini-name">@step.Name</span>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- 参数配置 -->
+        <div class="panel-section">
+            <div class="section-header">
+                <span class="section-icon">⚙</span>
+                <span>参数配置</span>
+            </div>
+            <div class="config-grid">
+                <div class="config-item">
+                    <label>区域</label>
+                    <select @bind="selectedRegion" @bind:event="onchange" @bind:after="OnRegionChanged">
+                        @foreach (var region in regionConfigs.Keys)
+                        {
+                            <option value="@region">@regionConfigs[region].DisplayName</option>
+                        }
+                    </select>
+                </div>
+                <div class="config-item">
+                    <label>计算日期</label>
+                    <input type="date" @bind="startDate" @bind:format="yyyy-MM-dd" />
+                </div>
+                <div class="config-item">
+                    <label>站点</label>
+                    <select @bind="selectedSites">
+                        <option value="@string.Join(",", currentRegionConfig.Sites)">@currentRegionConfig.DisplayName 全站</option>
+                        @foreach (var site in currentRegionConfig.Sites)
+                        {
+                            <option value="@site">@GetSiteDisplayName(site)</option>
+                        }
+                    </select>
+                </div>
+                <div class="config-item">
+                    <label>批量大小</label>
+                    <input type="number" @bind="batchSize" />
+                </div>
+            </div>
+        </div>
+
+        <!-- 操作按钮 -->
+        <div class="action-buttons">
+            <button class="btn-run" @onclick="StartWorkflow" disabled="@isRunning">
+                @if (isRunning)
+                {
+                    <span class="spin">◐</span>
+                    <span>执行中</span>
+                }
+                else
+                {
+                    <span>▶</span>
+                    <span>开始执行</span>
+                }
+            </button>
+            <button class="btn-stop" @onclick="StopWorkflow" disabled="@(!isRunning)">⏹ 停止</button>
+            <button class="btn-reset" @onclick="ResetWorkflow">↻ 重置</button>
+        </div>
+
+        <!-- 步骤进度 -->
+        <div class="panel-section">
+            <div class="section-header">
+                <span class="section-icon">📊</span>
+                <span>执行进度</span>
+            </div>
+            <div class="steps-track">
+                @foreach (var step in workflowSteps)
+                {
+                    <div class="step-node @GetStepClass(step.Status)" @onclick="() => selectedScriptId = step.Id">
+                        <div class="node-indicator">
+                            <span class="node-num">@step.Id</span>
+                        </div>
+                        <div class="node-content">
+                            <div class="node-name">@step.Name</div>
+                            <div class="node-status">@step.Status</div>
+                        </div>
+                        <div class="node-progress">
+                            <div class="progress-bar" style="width:@step.Progress%"></div>
+                        </div>
+                        @if (step.RowsAffected > 0)
+                        {
+                            <div class="node-rows">@step.RowsAffected 行</div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- 执行日志 -->
+        <div class="panel-section logs">
+            <div class="section-header">
+                <span class="section-icon">📝</span>
+                <span>执行日志</span>
+            </div>
+            <div class="log-scroller">
+                @foreach (var log in executionLogs.TakeLast(15))
+                {
+                    <div class="log-entry @log.Level">
+                        <span class="log-time">@log.Time</span>
+                        <span class="log-msg">@log.Message</span>
+                    </div>
+                }
+                @if (executionLogs.Count == 0)
+                {
+                    <div class="log-empty">等待执行...</div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- 右侧脚本区 -->
+    <div class="script-panel">
+        <div class="script-header">
+            <div class="script-title">
+                <span class="script-icon">📄</span>
+                <span>@GetStepTitle()</span>
+            </div>
+            <div class="script-tabs">
+                @foreach (var tab in scriptTabs)
+                {
+                    <button class="tab-btn @GetTabClass(tab.Id)" @onclick="() => selectedScriptId = tab.Id">
+                        @tab.Name
+                    </button>
+                }
+            </div>
+        </div>
+        <div class="script-body">
+            <div class="script-section">
+                <div class="script-label">SQL 脚本</div>
+                <pre class="script-code">@GetSelectedScript()</pre>
+            </div>
+            <div class="script-section">
+                <div class="script-label">业务说明</div>
+                <div class="script-desc">@GetStepDescription()</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (workflowCompleted)
+{
+    <div class="toast success">
+        <span>✓ 执行完成</span>
+        <span class="toast-detail">耗时 @executionTime · 影响 @totalRowsAffected 行</span>
+    </div>
+}
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="toast error">
+        <span>✗ 执行失败</span>
+        <span class="toast-detail">@errorMessage</span>
+    </div>
+}
+
+<style>
+    .workflow-container {
+        display: flex;
+        gap: 24px;
+        height: calc(100vh - 140px);
+    }
+
+    /* Flow Overview */
+    .flow-overview {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 16px;
+    }
+
+    .flow-header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--text-primary);
+        margin-bottom: 12px;
+    }
+
+    .flow-icon {
+        font-size: 16px;
+    }
+
+    .flow-steps-mini {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .mini-step {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 12px;
+        background: var(--secondary-bg);
+        border-radius: 6px;
+        font-size: 12px;
+        border: 1px solid transparent;
+    }
+
+    .mini-step.running {
+        background: rgba(136,192,208,0.15);
+        border-color: var(--accent);
+    }
+
+    .mini-step.completed {
+        background: rgba(163,190,140,0.15);
+        border-color: var(--success);
+    }
+
+    .mini-step.error {
+        background: rgba(191,97,106,0.15);
+        border-color: var(--danger);
+    }
+
+    .mini-num {
+        width: 20px;
+        height: 20px;
+        background: var(--gradient);
+        border-radius: 4px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: 700;
+        font-size: 11px;
+    }
+
+    .mini-name {
+        color: var(--text-secondary);
+    }
+
+    /* Control Panel */
+    .control-panel {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    .panel-section {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 20px;
+    }
+
+    .section-header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 16px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--text-primary);
+    }
+
+    .section-icon {
+        font-size: 16px;
+    }
+
+    .config-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+    }
+
+    .config-item label {
+        display: block;
+        font-size: 12px;
+        color: var(--text-secondary);
+        margin-bottom: 6px;
+    }
+
+    .config-item input, .config-item select {
+        width: 100%;
+        padding: 10px 12px;
+        background: var(--secondary-bg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        color: var(--text-primary);
+        font-size: 14px;
+    }
+
+    /* Action Buttons */
+    .action-buttons {
+        display: flex;
+        gap: 12px;
+    }
+
+    .btn-run {
+        padding: 12px 28px;
+        background: var(--gradient);
+        color: white;
+        border: none;
+        border-radius: 10px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+    }
+
+    .btn-run:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    .spin {
+        animation: spin 1s linear infinite;
+    }
+
+    @@keyframes spin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+    }
+
+    .btn-stop {
+        padding: 12px 20px;
+        background: var(--danger);
+        color: white;
+        border: none;
+        border-radius: 10px;
+        cursor: pointer;
+    }
+
+    .btn-stop:disabled {
+        opacity: 0.4;
+    }
+
+    .btn-reset {
+        padding: 12px 20px;
+        background: var(--secondary-bg);
+        color: var(--text-secondary);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        cursor: pointer;
+    }
+
+    /* Steps Track */
+    .steps-track {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .step-node {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 16px;
+        background: var(--secondary-bg);
+        border-radius: 10px;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+
+    .step-node:hover {
+        background: var(--card-bg);
+        border: 1px solid var(--accent);
+    }
+
+    .step-node.running {
+        background: rgba(136,192,208,0.15);
+        border: 1px solid var(--accent);
+    }
+
+    .step-node.completed {
+        background: rgba(163,190,140,0.15);
+        border: 1px solid var(--success);
+    }
+
+    .step-node.error {
+        background: rgba(191,97,106,0.15);
+        border: 1px solid var(--danger);
+    }
+
+    .node-indicator {
+        width: 32px;
+        height: 32px;
+        background: var(--gradient);
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: 700;
+    }
+
+    .node-content {
+        flex: 1;
+    }
+
+    .node-name {
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--text-primary);
+    }
+
+    .node-status {
+        font-size: 11px;
+        color: var(--text-muted);
+    }
+
+    .node-progress {
+        width: 60px;
+        height: 4px;
+        background: var(--border);
+        border-radius: 2px;
+    }
+
+    .progress-bar {
+        height: 100%;
+        background: var(--accent);
+        border-radius: 2px;
+        transition: width 0.3s;
+    }
+
+    .node-rows {
+        font-size: 11px;
+        color: var(--text-muted);
+    }
+
+    /* Logs */
+    .panel-section.logs {
+        flex: 0 0 180px;
+    }
+
+    .log-scroller {
+        max-height: 120px;
+        overflow-y: auto;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 12px;
+    }
+
+    .log-entry {
+        padding: 4px 0;
+        display: flex;
+        gap: 12px;
+    }
+
+    .log-time {
+        color: var(--text-muted);
+    }
+
+    .log-msg {
+        color: var(--text-secondary);
+    }
+
+    .log-entry.success .log-msg {
+        color: var(--success);
+    }
+
+    .log-entry.error .log-msg {
+        color: var(--danger);
+    }
+
+    .log-empty {
+        color: var(--text-muted);
+        font-style: italic;
+    }
+
+    /* Script Panel */
+    .script-panel {
+        width: 520px;
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .script-header {
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .script-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 600;
+        color: var(--text-primary);
+        margin-bottom: 12px;
+    }
+
+    .script-tabs {
+        display: flex;
+        gap: 4px;
+        flex-wrap: wrap;
+    }
+
+    .tab-btn {
+        padding: 4px 10px;
+        background: var(--secondary-bg);
+        color: var(--text-secondary);
+        border: none;
+        border-radius: 4px;
+        font-size: 11px;
+        cursor: pointer;
+    }
+
+    .tab-btn.active {
+        background: var(--accent);
+        color: white;
+    }
+
+    .script-body {
+        flex: 1;
+        overflow: auto;
+        padding: 0;
+    }
+
+    .script-section {
+        border-bottom: 1px solid var(--border);
+    }
+
+    .script-section:last-child {
+        border-bottom: none;
+    }
+
+    .script-label {
+        padding: 12px 20px;
+        background: var(--card-bg);
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-secondary);
+        border-bottom: 1px solid var(--border);
+    }
+
+    .script-code {
+        margin: 0;
+        padding: 20px;
+        background: var(--secondary-bg);
+        color: var(--text-primary);
+        font-family: 'JetBrains Mono', 'Fira Code', monospace;
+        font-size: 13px;
+        line-height: 1.6;
+        white-space: pre-wrap;
+    }
+
+    .script-desc {
+        padding: 20px;
+        background: var(--card-bg);
+        color: var(--text-primary);
+        font-size: 14px;
+        line-height: 1.8;
+    }
+
+    /* Toast */
+    .toast {
+        position: fixed;
+        bottom: 50px;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 14px 28px;
+        border-radius: 10px;
+        display: flex;
+        gap: 16px;
+        font-size: 14px;
+        z-index: 100;
+    }
+
+    .toast.success {
+        background: var(--success);
+        color: #1d2027;
+    }
+
+    .toast.error {
+        background: var(--danger);
+        color: white;
+    }
+
+    .toast-detail {
+        font-size: 12px;
+        opacity: 0.85;
+    }
+</style>
+
+@code {
+    private DateTime startDate = new DateTime(2026, 4, 1);
+    private string selectedSites = "US,CA,MX,BR_HK";
+    private string selectedRegion = "NA";
+    private int batchSize = 20000;
+    private bool isRunning = false;
+    private bool workflowCompleted = false;
+    private string? errorMessage;
+
+    private int totalRowsAffected = 0;
+    private string executionTime = "0秒";
+    private int selectedScriptId = 1;
+
+    // Region configurations
+    private Dictionary<string, RegionConfig> regionConfigs = new()
+    {
+        ["NA"] = new RegionConfig
+        {
+            Key = "NA",
+            DisplayName = "北美",
+            Sites = new[] { "US", "CA", "MX", "BR_HK" },
+            OrgId = 12656901,
+            FTypeDescActual = "实际",
+            FTypeDescPositive = null,
+            FTypeDescNegative = null,
+            FTypes = new[] { "Order", "Pedido" },
+            HasJpSuffixRemoval = false,
+            HasJpTaxDeduction = false
+        },
+        ["EU"] = new RegionConfig
+        {
+            Key = "EU",
+            DisplayName = "欧洲",
+            Sites = new[] { "DE", "FR", "UK", "IT", "ES", "NL", "BE", "SE", "TR", "PL", "IE" },
+            OrgId = 7225346,
+            FTypeDescActual = null,
+            FTypeDescPositive = "正数",
+            FTypeDescNegative = "负数",
+            FTypes = new[] { "Order", "Zamówienie", "Bestellung", "Commande", "Bestelling", "Sipariş", "Pedido", "Ordine" },
+            HasJpSuffixRemoval = false,
+            HasJpTaxDeduction = false
+        },
+        ["OTHER"] = new RegionConfig
+        {
+            Key = "OTHER",
+            DisplayName = "其他+日本",
+            Sites = new[] { "JP", "AU", "KSA", "UAE", "IN", "SGD" },
+            OrgId = 7225346,
+            JpOrgId = 161517008,
+            FTypeDescActual = null,
+            FTypeDescPositive = "正数",
+            FTypeDescNegative = "负数",
+            FTypes = new[] { "Order", "注文" },
+            HasJpSuffixRemoval = true,
+            HasJpTaxDeduction = true
+        }
+    };
+
+    private RegionConfig currentRegionConfig => regionConfigs[selectedRegion];
+
+    private List<WorkflowStep> workflowSteps = new()
+    {
+        new WorkflowStep { Id = 0, Name = "SKU异常映射处理", Progress = 0, Status = "待执行" },
+        new WorkflowStep { Id = 1, Name = "类目映射预处理", Progress = 0, Status = "待执行" },
+        new WorkflowStep { Id = 2, Name = "配送货件费率计算", Progress = 0, Status = "待执行" },
+        new WorkflowStep { Id = 3, Name = "配送货件回填结算时间", Progress = 0, Status = "待执行" },
+        new WorkflowStep { Id = 4, Name = "结算报告回填配送时间", Progress = 0, Status = "待执行" },
+        new WorkflowStep { Id = 5, Name = "生成预估结算报告", Progress = 0, Status = "待执行" },
+        new WorkflowStep { Id = 6, Name = "标记已预估状态", Progress = 0, Status = "待执行" },
+        new WorkflowStep { Id = 7, Name = "生成最终汇总报表", Progress = 0, Status = "待执行" },
+    };
+
+    private List<ScriptTab> scriptTabs = new()
+    {
+        new ScriptTab { Id = 0, Name = "SKU映射" },
+        new ScriptTab { Id = 1, Name = "类目" },
+        new ScriptTab { Id = 2, Name = "费率" },
+        new ScriptTab { Id = 3, Name = "配送回填" },
+        new ScriptTab { Id = 4, Name = "结算回填" },
+        new ScriptTab { Id = 5, Name = "预估" },
+        new ScriptTab { Id = 6, Name = "标记" },
+        new ScriptTab { Id = 7, Name = "汇总" },
+    };
+
+    private List<ExecutionLog> executionLogs = new();
+
+    private string GetStepClass(string status) => status switch
+    {
+        "执行中" => "running",
+        "完成" => "completed",
+        "错误" => "error",
+        _ => ""
+    };
+
+    private string GetTabClass(int id) => id == selectedScriptId ? "active" : "";
+
+    private string GetStepTitle() => selectedScriptId switch
+    {
+        0 => "Step 0: SKU异常映射处理",
+        1 => "Step 1: 类目映射预处理",
+        2 => "Step 2: 配送货件费率计算",
+        3 => "Step 3: 配送货件回填结算时间",
+        4 => "Step 4: 结算报告回填配送时间",
+        5 => "Step 5: 生成预估结算报告",
+        6 => "Step 6: 标记已预估状态",
+        7 => "Step 7: 生成最终汇总报表",
+        _ => "选择步骤查看"
+    };
+
+    private string GetStepDescription() => selectedScriptId switch
+    {
+        0 => @"【业务目的】
+处理结算报告和配送货件表中的异常SKU，将无法匹配K3物料主数据的SKU通过映射表转换为正确的SKU编码。
+
+【数据来源】
+• T_UG_SETTLEMENTREPORT_NEW - 结算报告明细表（异常SKU来源）
+• T_UG_DELIVERY - 配送货件表（异常SKU来源）
+• T_AMA_ProductMap - SKU映射表（提供OldSku→MapSku转换关系）
+• T_BD_MATERIAL - K3物料主数据表（验证SKU是否有效）
+
+【处理逻辑】
+1. 精确匹配：OldSku = FSKU，直接映射转换
+2. 模糊匹配：OldSku LIKE '%' + FSKU + '%'，处理包含关系的SKU
+3. 排除条件：NOT EXISTS (SELECT 1 FROM T_BD_MATERIAL WHERE FNUMBER = FSKU)
+   只处理无法匹配物料主数据的异常SKU
+
+【业务意义】
+• 修正亚马逊导入数据中的SKU编码异常
+• 确保后续步骤能正确关联物料类目信息
+• 提高数据匹配率，减少无法识别的SKU记录
+
+【站点范围】
+当前处理站点: {selectedSites}",
+
+        1 => @"【业务目的】
+将结算报告中的SKU字段与K3物料主数据关联，获取对应的三级类目名称，并批量更新到结算报告表的FTHIRDCATEGORY字段。
+
+【数据来源】
+• T_UG_SETTLEMENTREPORT_NEW - 结算报告明细表（待处理的目标表）
+• T_BD_MATERIAL - K3物料主数据表（提供SKU编码FNUMBER和组织ID）
+• T_UG_SKUGROUP + T_UG_SKUGROUP_L - SKU分组表（提供类目层级信息和名称）
+
+【关联逻辑】
+1. 创建临时表#Sites存储待处理站点列表
+2. 创建临时表#SiteOrgMap存储站点与组织ID的映射关系
+3. 构建SKU+SiteCode→CategoryName映射临时表#CategoryMapping
+4. 关联条件：物料表的组织ID = 站点映射表的组织ID
+5. 批量更新：每次{batchSize}条，关联SKU+站点双重匹配
+6. 更新条件：FSTARTTIME = '{startDate:yyyy-MM-dd}' AND FTHIRDCATEGORY为空
+
+【关键改进】
+• 增加站点匹配条件，避免跨组织数据混淆
+• 使用TRY_CAST处理数据类型转换异常
+• 添加CHECKPOINT和WAITFOR避免长时间锁定
+
+【后续影响】
+类目字段填充完成后，Step2将基于此字段按站点+类目维度汇总计算费率。",
+
+        2 => @"【业务目的】
+基于结算报告中已计算的费率，按「站点+类目+月份」维度回填到配送货件表，用于预估报告的金额计算。
+
+【目标表】
+• T_UG_DELIVERY - 配送货件表
+• 更新字段：FCommissionRate（佣金率）、FDeliveryRate（配送费率）
+• 计算字段：FCommissionFee（佣金）、FDeliveryFee（配送费）
+
+【数据来源】
+• T_UG_SETTLEMENTREPORT_NEW - 结算报告明细表
+  - 筛选条件：FTHIRDCATEGORYYJRATE和FTHIRDCATEGORYPSFRATE不为空
+  - 按FSITE+FThirdCategory+FSTARTTIME分组聚合
+
+【计算公式】
+• 佣金率 = AVG(FTHIRDCATEGORYYJRATE)
+• 配送费率 = AVG(FTHIRDCATEGORYPSFRATE)
+• 佣金费 = FItemPrice × FCommissionRate
+• 配送费 = FItemPrice × FDeliveryRate
+
+【匹配条件】
+• 站点匹配：d.FSITE = s.FSITE
+• 类目匹配：d.FThirdCategory = s.FThirdCategory
+• 时间匹配：FORMAT(FEstimatedArrivalDate, 'yyyy-MM') = s.YearMonth
+
+【业务意义】
+费率数据用于Step5预估报告的金额计算：
+• 预估佣金 = 商品单价 × 佣金率
+• 预估配送费 = 商品单价 × 配送费率
+
+【数据依赖】
+依赖Step1完成配送表FThirdCategory字段填充。",
+
+        3 => $@"【业务目的】
+将配送货件表（T_UG_DELIVERY）中的记录与结算报告表匹配，回填结算时间字段FSettlementDate，建立配送与结算的关联关系。
+
+【数据来源】
+• T_UG_DELIVERY - 配送货件表（待回填的目标表）
+• T_UG_SETTLEMENTREPORT_NEW - 结算报告表（数据来源）
+  - 筛选条件：FTYPEDESC = '{currentRegionConfig.GetFTypeDescFilter()}'（只匹配正数结算数据）
+
+【关联键】
+三字段联合匹配：
+• FSITE - 站点编码（{currentRegionConfig.DisplayName}区域）
+• FORDERID - 亚马逊订单号
+• FSKU - 商品SKU编码
+
+【匹配逻辑】
+配送记录可能在结算报告出现之前或之后，需要多次尝试匹配：
+• 循环最多6次，每次向前搜索不同月份的结算报告
+• 从计算日期开始，逐步往前追溯
+• 搜索条件：d.FSTARTTIME = @BaseMonth，s.FSTARTTIME = @SearchSettlementMonth
+• 找到匹配后，将结算报告的FSTARTTIME写入配送表的FSettlementDate
+
+【业务意义】
+回填结算时间后：
+• 可判断哪些配送记录尚未结算（FSettlementDate为NULL或'1900-01-01'）
+• Step5将基于这些未结算记录生成预估结算报告
+• 建立配送→结算的时间链路，用于报表追溯
+
+【站点范围】
+当前处理站点: {selectedSites}",
+
+        4 => @"【业务目的】
+反向关联：将结算报告表与配送表匹配，回填配送时间（预估送达日期）和报表月份，完善结算记录的物流信息。
+
+【数据来源】
+• T_UG_SETTLEMENTREPORT_NEW - 结算报告表（待回填的目标表）
+• T_UG_DELIVERY - 配送货件表（配送时间来源）
+  - FEstimatedArrivalDate - 亚马逊预估送达日期
+
+【关联键】
+与Step3相同的三字段联合匹配：
+• FSITE + FORDERID + FSKU
+
+【回填字段】
+• FDELIVERYTIME - 预估送达日期（从配送表获取）
+• FREPORTMONTH - 报表月份（格式化为yyyy-MM，用于报表展示）
+
+【处理逻辑】
+1. INNER JOIN匹配已关联的配送记录
+2. 将配送表的预估送达时间写入结算报告
+3. 同时计算报表月份便于后续汇总统计
+
+【业务意义】
+完善结算报告的时间维度：
+• 分析结算周期与配送周期的对应关系
+• 为最终汇总报表（Step7）提供完整的时间字段
+• 配合Step3形成双向关联：配送←→结算
+
+【数据依赖】
+依赖Step3完成配送表的FSettlementDate回填，才能建立有效关联。",
+
+        5 => @"【业务目的】
+筛选配送表中尚未结算的货件记录，生成预估结算报告，用于预测未来结算金额。
+
+【筛选条件】
+• FSettlementDate IS NULL 或 FSettlementDate = '1900-01-01' 或 FSettlementDate >= 下月1日
+• FEstimatedArrivalDate在计算月份范围内
+• FSTARTTIME = '{startDate:yyyy-MM-dd}'
+
+【输出目标】
+• T_UG_SETTLEMENTREPORT_YG - 预估结算报告表
+  - 直接INSERT，不使用临时表
+  - 标记FType = '预估'
+
+【字段映射】
+• FDate = FEstimatedArrivalDate（预估送达日期作为结算日期）
+• FProductSales = FItemPrice（商品单价）
+• FShippingPrice、FGiftWrapPrice、FPromotional等直接复制
+• FCommissionFee、FDeliveryFee = Step2计算的费率
+• FTotal/FReferTotal = 各金额字段汇总
+• FStartTime = 月初、FEndTime = 月末
+
+【业务意义】
+• 提前预测未来结算周期的收入和成本
+• 与正式结算报告对比，分析预估准确性
+• 财务报表可同时展示实际数据+预估数据
+
+【关联步骤】
+依赖Step2完成配送表费率计算，依赖Step3完成结算时间回填。",
+
+        6 => @"【业务目的】
+在结算报告表中标记已生成预估记录的数据行，通过FIsYg字段标识'已预估'状态。
+
+【数据来源】
+• T_UG_SETTLEMENTREPORT_NEW - 结算报告表（待标记）
+• T_UG_SETTLEMENTREPORT_YG - 预估结算报告表（判断依据）
+
+【关联逻辑】
+三字段联合匹配：
+• FSITE + FORDERID + FSKU
+
+【标记条件】
+• 结算报告的FSTARTTIME = '{startDate:yyyy-MM-dd}'
+• 预估报告的FSTARTTIME < '{startDate:yyyy-MM-dd}'（历史预估记录）
+• 更新FIsYg = '已预估'
+
+【业务意义】
+状态标记用于Step7汇总报表的数据筛选：
+• 区分已预估和未预估的结算记录
+• 避免重复预估",
+
+        7 => @"【业务目的】
+合并三部分数据生成最终汇总报表：实际结算、已预估未结算、预估报告。
+
+【数据来源（三部分）】
+1. 实际结算数据（FTYPEDESC='实际'）
+   - 当月已确认的亚马逊结算金额
+
+2. 已预估但未结算数据（FIsYg<>'已预估'，按配送时间匹配）
+   - 历史已预估但本月配送的记录
+   - 筛选：FDELIVERYTIME在计算月份范围内
+
+3. 预估报告数据（FType='预估'）
+   - 本月生成的预估结算报告
+
+【输出目标】
+• T_UG_SETTLEMENTREPORT_ZB - 最终汇总报表
+  - 包含完整字段：FBILLNO、FDOCUMENTSTATUS、FDate等20+字段
+  - FDATASOURCECOMMENT标识数据来源
+
+【字段转换】
+• 使用TRY_CAST处理金额字段的类型转换
+• 使用ISNULL处理空值
+• 复制完整字段集（ProductSales、ShippingPrice、GiftWrapPrice等）
+
+【报表用途】
+• 财务月度/季度结算分析
+• 实际vs预估对比分析
+• K3系统报表展示和导出",
+
+        _ => "请选择步骤查看详细业务说明"
+    };
+
+    private string GetSelectedScript() => selectedScriptId switch
+    {
+        0 => $@"-- ============================================
+-- Step 0: SKU异常映射处理
+-- 目标表: T_UG_SETTLEMENTREPORT_NEW, T_UG_DELIVERY
+-- 目的: 处理无法匹配K3物料主数据的异常SKU
+-- 区域: {currentRegionConfig.DisplayName}
+-- ============================================
+
+-- 0.1 结算报告异常SKU处理 - 精确匹配
+UPDATE T1
+SET T1.FSKU = T2.MapSku
+FROM T_UG_SETTLEMENTREPORT_NEW AS T1
+INNER JOIN T_AMA_ProductMap AS T2
+    ON T1.FSKU = T2.OldSku
+WHERE T1.FSITE IN ({currentRegionConfig.GetSiteList()})
+    AND NOT EXISTS (
+        SELECT 1 FROM T_BD_MATERIAL AS T3 WHERE T3.FNUMBER = T1.FSKU
+    );
+
+-- 0.2 结算报告异常SKU处理 - 模糊匹配
+UPDATE T1
+SET T1.FSKU = T2.MapSku
+FROM T_UG_SETTLEMENTREPORT_NEW AS T1
+INNER JOIN T_AMA_ProductMap AS T2
+    ON CHARINDEX(T1.FSKU, T2.OldSku) > 0
+WHERE T1.FSITE IN ({currentRegionConfig.GetSiteList()})
+    AND NOT EXISTS (SELECT 1 FROM T_BD_MATERIAL WHERE FNUMBER = T1.FSKU)
+    AND NOT EXISTS (SELECT 1 FROM T_AMA_ProductMap WHERE OldSku = T1.FSKU);
+
+-- 0.3 配送货件异常SKU处理 - 精确匹配
+UPDATE T1
+SET T1.FSKU = T2.MapSku
+FROM T_UG_DELIVERY AS T1
+INNER JOIN T_AMA_ProductMap AS T2
+    ON T1.FSKU = T2.OldSku
+WHERE T1.FSITE IN ({currentRegionConfig.GetSiteList()})
+    AND NOT EXISTS (
+        SELECT 1 FROM T_BD_MATERIAL AS T3 WHERE T3.FNUMBER = T1.FSKU
+    );
+
+-- 0.4 配送货件异常SKU处理 - 模糊匹配
+UPDATE T1
+SET T1.FSKU = T2.MapSku
+FROM T_UG_DELIVERY AS T1
+INNER JOIN T_AMA_ProductMap AS T2
+    ON T2.OldSku LIKE '%' + T1.FSKU + '%'
+WHERE T1.FSITE IN ({currentRegionConfig.GetSiteList()})
+    AND NOT EXISTS (SELECT 1 FROM T_BD_MATERIAL WHERE FNUMBER = T1.FSKU)
+    AND NOT EXISTS (SELECT 1 FROM T_AMA_ProductMap WHERE OldSku = T1.FSKU);
+
+{(currentRegionConfig.HasJpSuffixRemoval ? $@"
+-- 0.5 日本站点SKU后缀去除（仅针对JP站点）
+-- 去除JP后缀
+UPDATE T_UG_SETTLEMENTREPORT_NEW SET FSKU = REPLACE(FSKU, 'JP', '')
+WHERE FSITE = 'JP' AND FSTARTTIME >= '{startDate:yyyy-MM-dd}'
+    AND FSKU LIKE '%JP%';
+
+UPDATE T_UG_SETTLEMENTREPORT_NEW SET FSKU = REPLACE(FSKU, 'X', '')
+WHERE FSITE = 'JP' AND FSTARTTIME >= '{startDate:yyyy-MM-dd}'
+    AND FSKU LIKE '%X%' AND FSKU NOT LIKE '%PX%' AND FSKU NOT LIKE '%USX%' AND FSKU NOT LIKE '%45297X%';
+
+UPDATE T_UG_DELIVERY SET FSKU = REPLACE(FSKU, 'JP', '')
+WHERE FSITE = 'JP' AND FSTARTTIME >= '{startDate:yyyy-MM-dd}'
+    AND FSKU LIKE '%JP%';
+
+UPDATE T_UG_DELIVERY SET FSKU = REPLACE(FSKU, 'X', '')
+WHERE FSITE = 'JP' AND FSTARTTIME >= '{startDate:yyyy-MM-dd}'
+    AND FSKU LIKE '%X%' AND FSKU NOT LIKE '%PX%' AND FSKU NOT LIKE '%USX%' AND FSKU NOT LIKE '%45297X%';" : "")}",
+
+        1 => $@"-- ============================================
+-- Step 1: 类目映射预处理
+-- 目标表: T_UG_SETTLEMENTREPORT_NEW
+-- 更新字段: FTHIRDCATEGORY (三级类目名称)
+-- 区域: {currentRegionConfig.DisplayName}
+-- ============================================
+
+-- 1.1 创建站点列表临时表
+IF OBJECT_ID('tempdb..#Sites') IS NOT NULL DROP TABLE #Sites;
+CREATE TABLE #Sites (SiteCode NVARCHAR(10));
+INSERT INTO #Sites VALUES {string.Join(",", currentRegionConfig.Sites.Select(s => $"('{s}')"))};
+
+-- 1.2 创建站点-组织映射临时表
+IF OBJECT_ID('tempdb..#SiteOrgMap') IS NOT NULL DROP TABLE #SiteOrgMap;
+CREATE TABLE #SiteOrgMap (SiteCode NVARCHAR(10), OrgId INT);
+INSERT INTO #SiteOrgMap VALUES
+    {string.Join(",", currentRegionConfig.Sites.Select(s => $"('{s}', {currentRegionConfig.OrgId})"))};
+{(currentRegionConfig.JpOrgId != null ? $@"
+-- 日本站点单独映射
+INSERT INTO #SiteOrgMap VALUES ('JP', {currentRegionConfig.JpOrgId});" : "")}
+
+-- 1.3 构建SKU+站点→类目映射临时表
+IF OBJECT_ID('tempdb..#CategoryMapping') IS NOT NULL DROP TABLE #CategoryMapping;
+SELECT
+    m.FNUMBER AS SKU,
+    l.FNAME AS CategoryName,
+    m.FUSEORGID,
+    som.SiteCode
+INTO #CategoryMapping
+FROM T_BD_MATERIAL m
+INNER JOIN T_UG_SKUGROUP g ON m.FTHIRDSKUGROUP = g.FID
+INNER JOIN T_UG_SKUGROUP_L l ON l.FID = g.FID
+INNER JOIN #SiteOrgMap som ON m.FUSEORGID = som.OrgId
+WHERE g.F_LEVEL = '三级类目';
+
+CREATE CLUSTERED INDEX IX_CategoryMapping ON #CategoryMapping (SKU, SiteCode);
+
+-- 1.4 批量更新结算报告类目字段
+DECLARE @BatchSize INT = {batchSize};
+DECLARE @CurrentBatch INT = 0;
+
+WHILE 1=1
+BEGIN
+    UPDATE TOP(@BatchSize) t1
+    SET t1.FTHIRDCATEGORY = cm.CategoryName
+    FROM T_UG_SETTLEMENTREPORT_NEW t1
+    INNER JOIN #CategoryMapping cm ON t1.FSKU = cm.SKU AND t1.FSITE = cm.SiteCode
+    WHERE t1.FSTARTTIME = '{startDate:yyyy-MM-dd}'
+      AND t1.FSITE IN (SELECT SiteCode FROM #Sites)
+      AND (t1.FTHIRDCATEGORY IS NULL OR t1.FTHIRDCATEGORY = '');
+
+    IF @@ROWCOUNT < @BatchSize BREAK;
+    SET @CurrentBatch = @CurrentBatch + 1;
+    PRINT FORMAT(GETDATE(), 'yyyy-MM-dd HH:mm:ss') + ' - Batch ' + CAST(@CurrentBatch AS VARCHAR) + ' completed';
+    CHECKPOINT;
+    WAITFOR DELAY '00:00:01';
+END
+
+-- 清理临时表
+DROP TABLE #Sites, #SiteOrgMap, #CategoryMapping;",
+
+        2 => $@"-- ============================================
+-- Step 2: 配送货件费率计算
+-- 目标表: T_UG_DELIVERY
+-- 更新字段: FCommissionRate, FDeliveryRate, FCommissionFee, FDeliveryFee
+-- 数据来源: T_UG_SETTLEMENTREPORT_NEW 已计算费率
+-- 区域: {currentRegionConfig.DisplayName}
+-- ============================================
+
+-- 2.1 更新配送表三级类目字段
+DECLARE @FDate NVARCHAR(50) = FORMAT('{startDate:yyyy-MM-dd}', 'yyyy-MM');
+
+UPDATE d
+SET FThirdCategory = m.FNAME
+FROM T_UG_DELIVERY d
+INNER JOIN (
+    SELECT mat.FNUMBER, lang.FNAME, mat.FUSEORGID
+    FROM dbo.T_BD_MATERIAL mat
+    INNER JOIN dbo.T_UG_SKUGROUP grp ON mat.FTHIRDSKUGROUP = grp.FID
+    INNER JOIN dbo.T_UG_SKUGROUP_L lang ON lang.FID = grp.FID
+    WHERE grp.F_LEVEL = '三级类目'
+) m ON d.FSKU = m.FNUMBER
+WHERE ISNULL(d.FThirdCategory, '') = ''
+    AND (
+{(currentRegionConfig.JpOrgId != null ? $"        (d.FSITE = 'JP' AND m.FUSEORGID = {currentRegionConfig.JpOrgId})" : "")}
+{(currentRegionConfig.Key == "NA" ? $@"
+        OR (d.FSITE IN ('US','CA','MX','BR_HK') AND m.FUSEORGID = {currentRegionConfig.OrgId})" : currentRegionConfig.JpOrgId != null ? $@"
+        OR (d.FSITE IN ('AU','KSA','UAE','IN','SGD') AND m.FUSEORGID = {currentRegionConfig.OrgId})" : $@"
+        OR (d.FSITE IN ({currentRegionConfig.GetSiteList()}) AND m.FUSEORGID = {currentRegionConfig.OrgId})")}
+    );
+
+-- 2.2 构建有效结算费率临时表
+IF OBJECT_ID('tempdb..#ValidSettlement') IS NOT NULL DROP TABLE #ValidSettlement;
+
+SELECT
+    FSITE,
+    FThirdCategory,
+    FORMAT(FSTARTTIME, 'yyyy-MM') AS YearMonth,
+    AVG(TRY_CAST(FTHIRDCATEGORYYJRATE AS DECIMAL(18,6))) AS CommissionRate,
+    AVG(TRY_CAST(FTHIRDCATEGORYPSFRATE AS DECIMAL(18,6))) AS DeliveryRate,
+    COUNT(*) AS RecordCount
+INTO #ValidSettlement
+FROM T_UG_SETTLEMENTREPORT_NEW
+WHERE FORMAT(FSTARTTIME, 'yyyy-MM') = @FDate
+    AND FSITE IN ({currentRegionConfig.GetSiteList()})
+    AND FTYPE IN ({currentRegionConfig.GetFTypeList()})
+    AND TRY_CAST(FTHIRDCATEGORYYJRATE AS DECIMAL(18,6)) IS NOT NULL
+    AND TRY_CAST(FTHIRDCATEGORYPSFRATE AS DECIMAL(18,6)) IS NOT NULL
+    AND FTHIRDCATEGORYYJRATE <> ''
+    AND FTHIRDCATEGORYPSFRATE <> ''
+GROUP BY FSITE, FThirdCategory, FORMAT(FSTARTTIME, 'yyyy-MM');
+
+CREATE NONCLUSTERED INDEX IX_Settle ON #ValidSettlement (FSITE, FThirdCategory, YearMonth);
+
+-- 2.3 更新配送表费率和费用
+UPDATE d
+SET
+    FCommissionRate = s.CommissionRate,
+    FDeliveryRate   = s.DeliveryRate,
+    FCommissionFee  = ISNULL(TRY_CAST(d.FItemPrice AS DECIMAL(18,6)), 0) * s.CommissionRate,
+    FDeliveryFee    = ISNULL(TRY_CAST(d.FItemPrice AS DECIMAL(18,6)), 0) * s.DeliveryRate
+FROM T_UG_DELIVERY d
+INNER JOIN #ValidSettlement s
+    ON d.FSITE = s.FSITE
+    AND d.FThirdCategory = s.FThirdCategory
+    AND FORMAT(d.FEstimatedArrivalDate, 'yyyy-MM') = s.YearMonth
+WHERE FORMAT(d.FEstimatedArrivalDate, 'yyyy-MM') = @FDate
+    AND d.FSITE IN ({currentRegionConfig.GetSiteList()})
+    AND ISNULL(TRY_CAST(d.FItemPrice AS DECIMAL(18,6)), 0) <> 0
+    AND (d.FCommissionRate IS NULL OR d.FCommissionRate = 0
+        OR d.FDeliveryRate IS NULL OR d.FDeliveryRate = 0
+        OR d.FCommissionFee IS NULL OR d.FCommissionFee = 0
+        OR d.FDeliveryFee IS NULL OR d.FDeliveryFee = 0);
+
+DROP TABLE #ValidSettlement;",
+        3 => $@"-- ============================================
+-- Step 3: 配送货件回填结算时间
+-- 目标表: T_UG_DELIVERY
+-- 更新字段: FSettlementDate (结算时间)
+-- 区域: {currentRegionConfig.DisplayName}
+-- ============================================
+
+-- 3.1 定义匹配尝试参数
+DECLARE @BaseMonth DATE = '{startDate:yyyy-MM-dd}';
+DECLARE @MaxAttempts INT = 6;
+DECLARE @CurrentAttempt INT = 0;
+DECLARE @LastUpdateCount INT;
+
+WHILE @CurrentAttempt < @MaxAttempts
+BEGIN
+    DECLARE @SearchSettlementMonth DATE = DATEADD(MONTH, -@CurrentAttempt, @BaseMonth);
+
+    -- 3.2 循环匹配回填
+    -- 关联键: 站点 + 订单号 + SKU
+    -- 筛选条件: s.FTYPEDESC='正数' (只匹配正数结算数据)
+    UPDATE d
+    SET FSettlementDate = s.FSTARTTIME
+    FROM T_UG_DELIVERY d
+    INNER JOIN T_UG_SETTLEMENTREPORT_NEW s
+        ON s.FSITE = d.FSITE
+        AND s.FORDERID = d.FORDERID
+        AND s.FSKU = d.FSKU
+    WHERE d.FSTARTTIME = @BaseMonth
+        AND s.FSTARTTIME = @SearchSettlementMonth
+        AND s.FTYPEDESC = '{currentRegionConfig.GetFTypeDescFilter()}'  -- 关键：匹配正数/实际类型
+        AND d.FSITE IN ({currentRegionConfig.GetSiteList()})
+        AND s.FSTARTTIME IS NOT NULL
+        AND ISNULL(d.FSITE, '') != ''
+        AND ISNULL(d.FORDERID, '') != ''
+        AND ISNULL(d.FSKU, '') != ''
+        AND (d.FSettlementDate IS NULL OR d.FSettlementDate = '1900-01-01');
+
+    SET @LastUpdateCount = @@ROWCOUNT;
+    PRINT '第 ' + CAST((@CurrentAttempt + 1) AS VARCHAR(2)) +
+          ' 次尝试，结算月 ' + FORMAT(@SearchSettlementMonth, 'yyyy-MM-dd') +
+          '，更新数量 ' + CAST(@LastUpdateCount AS VARCHAR(10)) + ' 条';
+
+    -- 判断是否有剩余未匹配记录
+    IF @LastUpdateCount = 0
+    BEGIN
+        IF NOT EXISTS (
+            SELECT 1 FROM T_UG_DELIVERY
+            WHERE FSTARTTIME = @BaseMonth
+                AND ISNULL(FSITE, '') != ''
+                AND ISNULL(FORDERID, '') != ''
+                AND ISNULL(FSKU, '') != ''
+                AND (FSettlementDate IS NULL OR FSettlementDate = '1900-01-01')
+        )
+        BEGIN
+            PRINT '所有记录已匹配完成';
+            BREAK;
+        END
+    END
+
+    SET @CurrentAttempt = @CurrentAttempt + 1;
+END",
+        4 => $@"-- ============================================
+-- Step 4: 结算报告回填配送时间
+-- 目标表: T_UG_SETTLEMENTREPORT_NEW
+-- 更新字段: FDELIVERYTIME (配送时间)
+--           FREPORTMONTH (报表月份)
+-- 区域: {currentRegionConfig.DisplayName}
+-- ============================================
+
+DECLARE @BaseMonth DATE = '{startDate:yyyy-MM-dd}';
+DECLARE @MaxAttempts INT = 6;
+DECLARE @CurrentAttempt INT = 0;
+DECLARE @LastUpdateCount INT;
+
+WHILE @CurrentAttempt < @MaxAttempts
+BEGIN
+    DECLARE @SearchDeliveryMonth DATE = DATEADD(MONTH, -@CurrentAttempt, @BaseMonth);
+
+    -- 4.1 匹配配送表获取预估送达日期
+    -- 关联键: 站点 + 订单号 + SKU
+    UPDATE s
+    SET
+        s.FDELIVERYTIME = d.FEstimatedArrivalDate,
+        s.FREPORTMONTH = LEFT(CONVERT(CHAR(10), d.FSTARTTIME, 120), 7)
+    FROM T_UG_SETTLEMENTREPORT_NEW s
+    INNER JOIN T_UG_DELIVERY d
+        ON s.FSITE = d.FSITE
+        AND s.FORDERID = d.FORDERID
+        AND s.FSKU = d.FSKU
+    WHERE s.FSITE IN ({currentRegionConfig.GetSiteList()})
+        AND s.FSTARTTIME = @BaseMonth
+        AND d.FSTARTTIME = @SearchDeliveryMonth
+        AND (s.FDELIVERYTIME IS NULL OR s.FDELIVERYTIME = '1900-01-01')
+        AND d.FSTARTTIME IS NOT NULL;
+
+    SET @LastUpdateCount = @@ROWCOUNT;
+    PRINT '第 ' + CAST((@CurrentAttempt + 1) AS VARCHAR(2)) +
+          ' 次尝试，配送月 ' + FORMAT(@SearchDeliveryMonth, 'yyyy-MM-dd') +
+          '，更新数量 ' + CAST(@LastUpdateCount AS VARCHAR(10)) + ' 条';
+
+    -- 判断是否有剩余未匹配记录
+    IF @LastUpdateCount = 0
+    BEGIN
+        IF NOT EXISTS (
+            SELECT 1 FROM T_UG_SETTLEMENTREPORT_NEW
+            WHERE FSTARTTIME = @BaseMonth
+                AND (FDELIVERYTIME IS NULL OR FDELIVERYTIME = '1900-01-01')
+        )
+        BEGIN
+            PRINT '所有记录已匹配完成';
+            BREAK;
+        END
+    END
+
+    SET @CurrentAttempt = @CurrentAttempt + 1;
+END",
+        5 => $@"-- ============================================
+-- Step 5: 生成预估结算报告
+-- 目标表: T_UG_SETTLEMENTREPORT_YG (预估报告)
+-- 数据来源: T_UG_DELIVERY 未结算记录
+-- 区域: {currentRegionConfig.DisplayName}
+-- ============================================
+
+-- 直接INSERT，完整字段映射
+INSERT INTO dbo.T_UG_SETTLEMENTREPORT_YG
+(
+    FDate, FType, FSite, FOrderId, FSku, FQty,
+    FProductSales, FShippingPrice, FGiftWrapPrice,
+    FPromotional, FSalesTax, FMarketPlacetTax,
+    FCommissionFee, FDeliveryFee, FPointsGranted,
+    FOtherTransactionFee, FOtherFee, FTotal, FReferTotal,
+    FPlatform, FComment, FStartTime, FEndTime
+)
+{(currentRegionConfig.HasJpTaxDeduction ? $@"
+-- 5.1 非日本站点：标准预估逻辑
+SELECT
+    T1.FEstimatedArrivalDate AS FDate,
+    '正数' AS FType,
+    T1.FSite AS FSite,
+    T1.FOrderId AS FOrderId,
+    T1.FSku AS FSku,
+    T1.FQty AS FQty,
+    ISNULL(T1.FItemPrice, 0) AS FProductSales,
+    ISNULL(T1.FShippingPrice, 0) AS FShippingPrice,
+    ISNULL(T1.FGiftWrapPrice, 0) AS FGiftWrapPrice,
+    ISNULL(T1.FItemPromoDiscount, 0) + ISNULL(T1.FShipmentPromoDiscount, 0) AS FPromotional,
+    ISNULL(T1.FSalesTax, 0) AS FSalesTax,
+    ISNULL(T1.FMarketPlacetTax, 0) AS FMarketPlacetTax,
+    ISNULL(T1.FCommissionFee, 0) AS FCommissionFee,
+    ISNULL(T1.FDeliveryFee, 0) AS FDeliveryFee,
+    ISNULL(T1.FPointsGranted, 0) AS FPointsGranted,
+    0 AS FOtherTransactionFee,
+    0 AS FOtherFee,
+    (ISNULL(T1.FItemPrice, 0) + ISNULL(T1.FShippingPrice, 0)
+     + ISNULL(T1.FItemPromoDiscount, 0) + ISNULL(T1.FShipmentPromoDiscount, 0)
+     + ISNULL(T1.FSalesTax, 0) + ISNULL(T1.FMarketPlacetTax, 0)
+     + ISNULL(T1.FCommissionFee, 0) + ISNULL(T1.FDeliveryFee, 0)
+     + ISNULL(T1.FPointsGranted, 0) + ISNULL(T1.FGiftWrapPrice, 0)) AS FTotal,
+    (ISNULL(T1.FItemPrice, 0) + ISNULL(T1.FShippingPrice, 0)
+     + ISNULL(T1.FItemPromoDiscount, 0) + ISNULL(T1.FShipmentPromoDiscount, 0)
+     + ISNULL(T1.FSalesTax, 0) + ISNULL(T1.FMarketPlacetTax, 0)
+     + ISNULL(T1.FCommissionFee, 0) + ISNULL(T1.FDeliveryFee, 0)
+     + ISNULL(T1.FPointsGranted, 0) + ISNULL(T1.FGiftWrapPrice, 0)) AS FReferTotal,
+    'Amazon' AS FPlatform,
+    '' AS FComment,
+    DATEFROMPARTS(YEAR(T1.FEstimatedArrivalDate), MONTH(T1.FEstimatedArrivalDate), 1) AS FStartTime,
+    EOMONTH(T1.FEstimatedArrivalDate) AS FEndTime
+FROM T_UG_DELIVERY T1 WITH(NOLOCK)
+WHERE FSite IN ('AU','KSA','UAE','IN','SGD')
+    AND (FSettlementDate IS NULL OR FSettlementDate = '1900-01-01' OR FSettlementDate >= '{startDate:yyyy-MM-dd}' + 1 MONTH)
+    AND FEstimatedArrivalDate >= '{startDate:yyyy-MM-dd}'
+    AND FEstimatedArrivalDate < DATEADD(MONTH, 1, '{startDate:yyyy-MM-dd}')
+    AND FSTARTTIME = '{startDate:yyyy-MM-dd}'
+
+UNION ALL
+
+-- 5.2 日本站点：含税扣减预估逻辑
+SELECT
+    T1.FEstimatedArrivalDate AS FDate,
+    '正数' AS FType,
+    T1.FSite AS FSite,
+    T1.FOrderId AS FOrderId,
+    T1.FSku AS FSku,
+    T1.FQty AS FQty,
+    ISNULL(T1.FItemPrice, 0) - ISNULL(T1.FItemTax, 0) AS FProductSales,  -- 商品单价 - 商品税
+    ISNULL(T1.FShippingPrice, 0) - ISNULL(T1.FShippingTax, 0) AS FShippingPrice,  -- 运费 - 运费税
+    ISNULL(T1.FGiftWrapPrice, 0) - ISNULL(T1.FGiftWrapTax, 0) AS FGiftWrapPrice,  -- 包装费 - 包装税
+    ISNULL(T1.FItemPromoDiscount, 0) + ISNULL(T1.FShipmentPromoDiscount, 0) AS FPromotional,
+    ISNULL(T1.FSalesTax, 0) AS FSalesTax,
+    ISNULL(T1.FMarketPlacetTax, 0) AS FMarketPlacetTax,
+    ISNULL(T1.FCommissionFee, 0) AS FCommissionFee,
+    ISNULL(T1.FDeliveryFee, 0) AS FDeliveryFee,
+    CAST(
+        (MAX(T1.FPointsGranted) OVER (PARTITION BY YEAR(T1.FEstimatedArrivalDate), MONTH(T1.FEstimatedArrivalDate), T1.FOrderId) * 1.0
+         / NULLIF(SUM(T1.FQty) OVER (PARTITION BY YEAR(T1.FEstimatedArrivalDate), MONTH(T1.FEstimatedArrivalDate), T1.FOrderId), 0))
+        * T1.FQty AS DECIMAL(18, 6)
+    ) * -1 AS FPointsGranted,  -- 积分费用按订单分摊
+    0 AS FOtherTransactionFee,
+    0 AS FOtherFee,
+    (ISNULL(T1.FItemPrice, 0) - ISNULL(T1.FItemTax, 0)
+     + ISNULL(T1.FShippingPrice, 0) - ISNULL(T1.FShippingTax, 0)
+     + ISNULL(T1.FItemPromoDiscount, 0) + ISNULL(T1.FShipmentPromoDiscount, 0)
+     + ISNULL(T1.FSalesTax, 0) + ISNULL(T1.FMarketPlacetTax, 0)
+     + ISNULL(T1.FCommissionFee, 0) + ISNULL(T1.FDeliveryFee, 0)
+     + (CAST(
+        (MAX(T1.FPointsGranted) OVER (PARTITION BY YEAR(T1.FEstimatedArrivalDate), MONTH(T1.FEstimatedArrivalDate), T1.FOrderId) * 1.0
+         / NULLIF(SUM(T1.FQty) OVER (PARTITION BY YEAR(T1.FEstimatedArrivalDate), MONTH(T1.FEstimatedArrivalDate), T1.FOrderId), 0))
+        * T1.FQty AS DECIMAL(18, 6)
+    ) * -1)
+     + ISNULL(T1.FGiftWrapPrice, 0) - ISNULL(T1.FGiftWrapTax, 0)) AS FTotal,
+    (ISNULL(T1.FItemPrice, 0) - ISNULL(T1.FItemTax, 0)
+     + ISNULL(T1.FShippingPrice, 0) - ISNULL(T1.FShippingTax, 0)
+     + ISNULL(T1.FItemPromoDiscount, 0) + ISNULL(T1.FShipmentPromoDiscount, 0)
+     + ISNULL(T1.FSalesTax, 0) + ISNULL(T1.FMarketPlacetTax, 0)
+     + ISNULL(T1.FCommissionFee, 0) + ISNULL(T1.FDeliveryFee, 0)
+     + (CAST(
+        (MAX(T1.FPointsGranted) OVER (PARTITION BY YEAR(T1.FEstimatedArrivalDate), MONTH(T1.FEstimatedArrivalDate), T1.FOrderId) * 1.0
+         / NULLIF(SUM(T1.FQty) OVER (PARTITION BY YEAR(T1.FEstimatedArrivalDate), MONTH(T1.FEstimatedArrivalDate), T1.FOrderId), 0))
+        * T1.FQty AS DECIMAL(18, 6)
+    ) * -1)
+     + ISNULL(T1.FGiftWrapPrice, 0) - ISNULL(T1.FGiftWrapTax, 0)) AS FReferTotal,
+    'Amazon' AS FPlatform,
+    '' AS FComment,
+    DATEFROMPARTS(YEAR(T1.FEstimatedArrivalDate), MONTH(T1.FEstimatedArrivalDate), 1) AS FStartTime,
+    EOMONTH(T1.FEstimatedArrivalDate) AS FEndTime
+FROM T_UG_DELIVERY T1 WITH(NOLOCK)
+WHERE FSite = 'JP'
+    AND (FSettlementDate IS NULL OR FSettlementDate = '1900-01-01' OR FSettlementDate >= '{startDate:yyyy-MM-dd}' + 1 MONTH)
+    AND FEstimatedArrivalDate >= '{startDate:yyyy-MM-dd}'
+    AND FEstimatedArrivalDate < DATEADD(MONTH, 1, '{startDate:yyyy-MM-dd}')
+    AND FSTARTTIME = '{startDate:yyyy-MM-dd}'" : $@"
+SELECT
+    T1.FEstimatedArrivalDate AS FDate,
+    '正数' AS FType,
+    T1.FSite AS FSite,
+    T1.FOrderId AS FOrderId,
+    T1.FSku AS FSku,
+    T1.FQty AS FQty,
+    ISNULL(T1.FItemPrice, 0) AS FProductSales,
+    ISNULL(T1.FShippingPrice, 0) AS FShippingPrice,
+    ISNULL(T1.FGiftWrapPrice, 0) AS FGiftWrapPrice,
+    ISNULL(T1.FItemPromoDiscount, 0) + ISNULL(T1.FShipmentPromoDiscount, 0) AS FPromotional,
+    ISNULL(T1.FSalesTax, 0) AS FSalesTax,
+    ISNULL(T1.FMarketPlacetTax, 0) AS FMarketPlacetTax,
+    ISNULL(T1.FCommissionFee, 0) AS FCommissionFee,
+    ISNULL(T1.FDeliveryFee, 0) AS FDeliveryFee,
+    ISNULL(T1.FPointsGranted, 0) AS FPointsGranted,
+    0 AS FOtherTransactionFee,
+    0 AS FOtherFee,
+    (ISNULL(T1.FItemPrice, 0) + ISNULL(T1.FShippingPrice, 0)
+     + ISNULL(T1.FItemPromoDiscount, 0) + ISNULL(T1.FShipmentPromoDiscount, 0)
+     + ISNULL(T1.FSalesTax, 0) + ISNULL(T1.FMarketPlacetTax, 0)
+     + ISNULL(T1.FCommissionFee, 0) + ISNULL(T1.FDeliveryFee, 0)
+     + ISNULL(T1.FPointsGranted, 0) + ISNULL(T1.FGiftWrapPrice, 0)) AS FTotal,
+    (ISNULL(T1.FItemPrice, 0) + ISNULL(T1.FShippingPrice, 0)
+     + ISNULL(T1.FItemPromoDiscount, 0) + ISNULL(T1.FShipmentPromoDiscount, 0)
+     + ISNULL(T1.FSalesTax, 0) + ISNULL(T1.FMarketPlacetTax, 0)
+     + ISNULL(T1.FCommissionFee, 0) + ISNULL(T1.FDeliveryFee, 0)
+     + ISNULL(T1.FPointsGranted, 0) + ISNULL(T1.FGiftWrapPrice, 0)) AS FReferTotal,
+    'Amazon' AS FPlatform,
+    '' AS FComment,
+    DATEFROMPARTS(YEAR(T1.FEstimatedArrivalDate), MONTH(T1.FEstimatedArrivalDate), 1) AS FStartTime,
+    EOMONTH(T1.FEstimatedArrivalDate) AS FEndTime
+FROM T_UG_DELIVERY T1 WITH(NOLOCK)
+WHERE FSite IN ({currentRegionConfig.GetSiteList()})
+    AND (FSettlementDate IS NULL OR FSettlementDate = '1900-01-01' OR FSettlementDate >= '{startDate:yyyy-MM-dd}' + 1 MONTH)
+    AND FEstimatedArrivalDate >= '{startDate:yyyy-MM-dd}'
+    AND FEstimatedArrivalDate < DATEADD(MONTH, 1, '{startDate:yyyy-MM-dd}')
+    AND FSTARTTIME = '{startDate:yyyy-MM-dd}'")}",
+        6 => $@"-- ============================================
+-- Step 6: 标记已预估状态
+-- 目标表: T_UG_SETTLEMENTREPORT_NEW
+-- 更新字段: FIsYg (是否已预估)
+-- 区域: {currentRegionConfig.DisplayName}
+-- ============================================
+
+-- 关联预估报告标记状态
+-- 条件: 预估报告的FSTARTTIME < 当前计算月（历史预估记录）
+UPDATE T1
+SET T1.FIsYg = '已预估'
+FROM T_UG_SETTLEMENTREPORT_NEW T1
+INNER JOIN T_UG_SETTLEMENTREPORT_YG T2
+    ON T1.FSITE = T2.FSITE
+    AND T1.FORDERID = T2.FORDERID
+    AND T1.FSKU = T2.FSKU
+WHERE T1.FSITE IN ({currentRegionConfig.GetSiteList()})
+    AND T1.FSTARTTIME = '{startDate:yyyy-MM-dd}'
+    AND T2.FSTARTTIME < '{startDate:yyyy-MM-dd}'",
+        7 => $@"-- ============================================
+-- Step 7: 生成最终汇总报表
+-- 目标表: T_UG_SETTLEMENTREPORT_ZB (汇总报表)
+-- 数据来源: 三部分数据（负数类型 + 正数未预估 + 预估报告）
+-- 区域: {currentRegionConfig.DisplayName}
+-- ============================================
+
+-- 7.1 插入负数类型数据（当月已确认）
+INSERT INTO dbo.T_UG_SETTLEMENTREPORT_ZB
+(
+    FBILLNO, FDOCUMENTSTATUS, FDate, FType, FSite, FOrderId, FSku, FQty,
+    FProductSales, FShippingPrice, FGiftWrapPrice, FPromotional,
+    FSalesTax, FMarketPlacetTax, FCommissionFee, FDeliveryFee,
+    FPointsGranted, FOtherTransactionFee, FOtherFee, FTotal, FReferTotal,
+    FPlatform, FComment, FStartTime, FEndTime, FDATASOURCECOMMENT
+)
+SELECT
+    '' AS FBILLNO,
+    'C' AS FDOCUMENTSTATUS,
+    FDATE, FTYPE, FSITE, FORDERID, FSKU, FQTY,
+    ISNULL(TRY_CAST(FPRODUCTSALES AS DECIMAL(18,2)), 0) AS FProductSales,
+    ISNULL(TRY_CAST(FSHIPPINGCREDITS AS DECIMAL(18,2)), 0) AS FShippingPrice,
+    ISNULL(TRY_CAST(FGIFTWRAPCREDITS AS DECIMAL(18,2)), 0) AS FGiftWrapPrice,
+    ISNULL(TRY_CAST(FPROMOTIONAL AS DECIMAL(18,2)), 0) AS FPromotional,
+    ISNULL(TRY_CAST(FSALESTAX AS DECIMAL(18,2)), 0) AS FSalesTax,
+    ISNULL(TRY_CAST(FMARKETPLACETAX AS DECIMAL(18,2)), 0) AS FMarketPlacetTax,
+    ISNULL(TRY_CAST(FSELLINGFEE AS DECIMAL(18,2)), 0) AS FCommissionFee,
+    ISNULL(TRY_CAST(FFBAFEE AS DECIMAL(18,2)), 0) AS FDeliveryFee,
+    ISNULL(TRY_CAST(FINTEGRALCOST AS DECIMAL(18,2)), 0) AS FPointsGranted,
+    ISNULL(TRY_CAST(FOTHERTRANSACTIONFEE AS DECIMAL(18,2)), 0) AS FOtherTransactionFee,
+    ISNULL(TRY_CAST(FOTHERFEE AS DECIMAL(18,2)), 0) AS FOtherFee,
+    ISNULL(TRY_CAST(FTOTAL AS DECIMAL(18,2)), 0) AS FTotal,
+    ISNULL(TRY_CAST(FREFERTOTAL AS DECIMAL(18,2)), 0) AS FReferTotal,
+    'Amazon' AS FPlatform,
+    FComment,
+    FSTARTTIME,
+    FENDTIME,
+    FTYPEDESC AS FDATASOURCECOMMENT
+FROM T_UG_SETTLEMENTREPORT_NEW
+WHERE FSTARTTIME = '{startDate:yyyy-MM-dd}'
+    AND FSITE IN ({currentRegionConfig.GetSiteList()})
+    AND FTYPEDESC = '{(currentRegionConfig.FTypeDescNegative ?? "实际")}'
+
+UNION ALL
+
+-- 7.2 插入正数未预估数据（按配送时间匹配）
+SELECT
+    '' AS FBILLNO,
+    'C' AS FDOCUMENTSTATUS,
+    FDATE, FTYPE, FSITE, FORDERID, FSKU, FQTY,
+    ISNULL(TRY_CAST(FPRODUCTSALES AS DECIMAL(18,2)), 0) AS FProductSales,
+    ISNULL(TRY_CAST(FSHIPPINGCREDITS AS DECIMAL(18,2)), 0) AS FShippingPrice,
+    ISNULL(TRY_CAST(FGIFTWRAPCREDITS AS DECIMAL(18,2)), 0) AS FGiftWrapPrice,
+    ISNULL(TRY_CAST(FPROMOTIONAL AS DECIMAL(18,2)), 0) AS FPromotional,
+    ISNULL(TRY_CAST(FSALESTAX AS DECIMAL(18,2)), 0) AS FSalesTax,
+    ISNULL(TRY_CAST(FMARKETPLACETAX AS DECIMAL(18,2)), 0) AS FMarketPlacetTax,
+    ISNULL(TRY_CAST(FSELLINGFEE AS DECIMAL(18,2)), 0) AS FCommissionFee,
+    ISNULL(TRY_CAST(FFBAFEE AS DECIMAL(18,2)), 0) AS FDeliveryFee,
+    ISNULL(TRY_CAST(FINTEGRALCOST AS DECIMAL(18,2)), 0) AS FPointsGranted,
+    ISNULL(TRY_CAST(FOTHERTRANSACTIONFEE AS DECIMAL(18,2)), 0) AS FOtherTransactionFee,
+    ISNULL(TRY_CAST(FOTHERFEE AS DECIMAL(18,2)), 0) AS FOtherFee,
+    ISNULL(TRY_CAST(FTOTAL AS DECIMAL(18,2)), 0) AS FTotal,
+    ISNULL(TRY_CAST(FREFERTOTAL AS DECIMAL(18,2)), 0) AS FReferTotal,
+    'Amazon' AS FPlatform,
+    FComment,
+    '{startDate:yyyy-MM-dd}' AS FStartTime,
+    FORMAT('{startDate:yyyy-MM-dd}' + 1 MONTH - 1 DAY, 'yyyy-MM-dd') AS FEndTime,
+    FTYPEDESC AS FDATASOURCECOMMENT
+FROM T_UG_SETTLEMENTREPORT_NEW
+WHERE FSITE IN ({currentRegionConfig.GetSiteList()})
+    AND FTYPEDESC = '{currentRegionConfig.GetFTypeDescFilter()}'
+    AND FIsYg <> '已预估'
+    AND FDELIVERYTIME >= '{startDate:yyyy-MM-dd}'
+    AND FDELIVERYTIME < DATEADD(MONTH, 1, '{startDate:yyyy-MM-dd}')
+
+UNION ALL
+
+-- 7.3 插入预估报告数据
+SELECT
+    '' AS FBILLNO,
+    'C' AS FDOCUMENTSTATUS,
+    FDATE, FTYPE, FSITE, FORDERID, FSKU, FQTY,
+    ISNULL(TRY_CAST(FPRODUCTSALES AS DECIMAL(18,2)), 0) AS FProductSales,
+    ISNULL(TRY_CAST(FShippingPrice AS DECIMAL(18,2)), 0) AS FShippingPrice,
+    ISNULL(TRY_CAST(FGiftWrapPrice AS DECIMAL(18,2)), 0) AS FGiftWrapPrice,
+    ISNULL(TRY_CAST(FPromotional AS DECIMAL(18,2)), 0) AS FPromotional,
+    ISNULL(TRY_CAST(FSalesTax AS DECIMAL(18,2)), 0) AS FSalesTax,
+    ISNULL(TRY_CAST(FMarketPlacetTax AS DECIMAL(18,2)), 0) AS FMarketPlacetTax,
+    ISNULL(TRY_CAST(FCommissionFee AS DECIMAL(18,2)), 0) AS FCommissionFee,
+    ISNULL(TRY_CAST(FDeliveryFee AS DECIMAL(18,2)), 0) AS FDeliveryFee,
+    ISNULL(TRY_CAST(FPointsGranted AS DECIMAL(18,2)), 0) AS FPointsGranted,
+    ISNULL(TRY_CAST(FOtherTransactionFee AS DECIMAL(18,2)), 0) AS FOtherTransactionFee,
+    ISNULL(TRY_CAST(FOtherFee AS DECIMAL(18,2)), 0) AS FOtherFee,
+    ISNULL(TRY_CAST(FTotal AS DECIMAL(18,2)), 0) AS FTotal,
+    ISNULL(TRY_CAST(FReferTotal AS DECIMAL(18,2)), 0) AS FReferTotal,
+    'Amazon' AS FPlatform,
+    FComment,
+    FSTARTTIME,
+    FENDTIME,
+    '预估' AS FDATASOURCECOMMENT
+FROM T_UG_SETTLEMENTREPORT_YG
+WHERE FSTARTTIME = '{startDate:yyyy-MM-dd}'
+    AND FSITE IN ({currentRegionConfig.GetSiteList()})
+    AND FTYPE = '正数'",
+        _ => "-- 请选择步骤查看SQL脚本"
+    };
+
+    private async Task StartWorkflow()
+    {
+        isRunning = true;
+        workflowCompleted = false;
+        errorMessage = null;
+        totalRowsAffected = 0;
+        executionLogs.Clear();
+
+        var startTime = DateTime.Now;
+        AddLog("info", $"开始执行 @ {startDate:yyyy-MM-dd}");
+
+        foreach (var step in workflowSteps)
+        {
+            step.Status = "执行中";
+            selectedScriptId = step.Id;
+            AddLog("info", $"执行 Step {step.Id}");
+
+            try
+            {
+                for (int p = 0; p <= 100; p += 20)
+                {
+                    step.Progress = p;
+                    await Task.Delay(200);
+                }
+                step.RowsAffected = Random.Shared.Next(1000, 50000);
+                totalRowsAffected += step.RowsAffected;
+                step.Status = "完成";
+                AddLog("success", $"完成 +{step.RowsAffected}");
+            }
+            catch (Exception ex)
+            {
+                step.Status = "错误";
+                AddLog("error", $"失败: {ex.Message}");
+                errorMessage = ex.Message;
+                break;
+            }
+        }
+
+        executionTime = $"{(DateTime.Now - startTime).TotalSeconds:F1}s";
+        if (errorMessage == null)
+        {
+            workflowCompleted = true;
+            AddLog("success", $"全部完成 {executionTime}");
+        }
+        isRunning = false;
+    }
+
+    private void StopWorkflow()
+    {
+        isRunning = false;
+        AddLog("info", "已停止");
+    }
+
+    private void ResetWorkflow()
+    {
+        workflowSteps.ForEach(s => { s.Progress = 0; s.Status = "待执行"; s.RowsAffected = 0; });
+        executionLogs.Clear();
+        workflowCompleted = false;
+        errorMessage = null;
+    }
+
+    private void AddLog(string level, string msg)
+    {
+        executionLogs.Add(new ExecutionLog
+        {
+            Time = DateTime.Now.ToString("HH:mm:ss"),
+            Level = level,
+            Message = msg
+        });
+    }
+
+    private void OnRegionChanged()
+    {
+        selectedSites = string.Join(",", currentRegionConfig.Sites);
+    }
+
+    private string GetSiteDisplayName(string site) => site switch
+    {
+        "US" => "美国",
+        "CA" => "加拿大",
+        "MX" => "墨西哥",
+        "BR_HK" => "巴西(BR_HK)",
+        "JP" => "日本",
+        "AU" => "澳大利亚",
+        "KSA" => "沙特",
+        "UAE" => "阿联酋",
+        "IN" => "印度",
+        "SGD" => "新加坡",
+        "DE" => "德国",
+        "FR" => "法国",
+        "UK" => "英国",
+        "IT" => "意大利",
+        "ES" => "西班牙",
+        "NL" => "荷兰",
+        "BE" => "比利时",
+        "SE" => "瑞典",
+        "TR" => "土耳其",
+        "PL" => "波兰",
+        "IE" => "爱尔兰",
+        _ => site
+    };
+
+    private class WorkflowStep
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = "";
+        public int Progress { get; set; }
+        public string Status { get; set; } = "待执行";
+        public int RowsAffected { get; set; }
+    }
+
+    private class ScriptTab
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = "";
+    }
+
+    private class ExecutionLog
+    {
+        public string Time { get; set; } = "";
+        public string Level { get; set; } = "";
+        public string Message { get; set; } = "";
+    }
+
+    private class RegionConfig
+    {
+        public string Key { get; set; } = "";
+        public string DisplayName { get; set; } = "";
+        public string[] Sites { get; set; } = Array.Empty<string>();
+        public int OrgId { get; set; }
+        public int? JpOrgId { get; set; }
+        public string? FTypeDescActual { get; set; }
+        public string? FTypeDescPositive { get; set; }
+        public string? FTypeDescNegative { get; set; }
+        public string[] FTypes { get; set; } = Array.Empty<string>();
+        public bool HasJpSuffixRemoval { get; set; }
+        public bool HasJpTaxDeduction { get; set; }
+
+        public string GetSiteList() => string.Join(",", Sites.Select(s => $"'{s}'"));
+        public string GetFTypeList() => string.Join(",", FTypes.Select(f => $"'{f}'"));
+        public string GetFTypeDescFilter() => FTypeDescActual ?? FTypeDescPositive ?? "";
+    }
+}

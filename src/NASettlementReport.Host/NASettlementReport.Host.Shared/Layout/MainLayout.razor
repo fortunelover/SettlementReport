@@ -1,19 +1,208 @@
 @inherits LayoutComponentBase
 
-<FluentLayout>
-    <FluentHeader>
-        <h3 style="margin: 0;">北美结算报告系统</h3>
-    </FluentHeader>
+<div class="layout-wrapper @themeClass">
+    <header class="app-header">
+        <div class="header-brand">
+            <span class="brand-icon">📊</span>
+            <h3>结算报告系统</h3>
+        </div>
+        <div class="header-actions">
+            <select class="theme-select" @bind="currentTheme">
+                <option value="nord-light">Nord Light</option>
+                <option value="nord-dark">Nord Dark</option>
+                <option value="dracula">Dracula</option>
+                <option value="tokyo">Tokyo Night</option>
+            </select>
+        </div>
+    </header>
+    <div class="layout-body">
+        <nav class="sidebar">
+            <NavMenu />
+        </nav>
+        <main class="main-content">
+            @Body
+        </main>
+    </div>
+    <footer class="app-footer">
+        <span>@DateTime.Now.ToString("yyyy-MM-dd HH:mm") | 状态: 就绪</span>
+    </footer>
+</div>
 
-    <FluentDrawer Width="200">
-        <NavMenu />
-    </FluentDrawer>
+<style>
+    /* ===== Nord Light (北欧冷色调) ===== */
+    .layout-wrapper.nord-light {
+        --accent: #5e81ac;
+        --accent-hover: #81a1c1;
+        --primary-bg: #ffffff;
+        --secondary-bg: #f8f9fa;
+        --card-bg: #ffffff;
+        --sidebar-bg: #e5e9f0;
+        --header-bg: #3b4252;
+        --header-text: #eceff4;
+        --text-primary: #2e3440;
+        --text-secondary: #4c566a;
+        --text-muted: #d8dee9;
+        --border: #d8dee9;
+        --success: #a3be8c;
+        --warning: #ebcb8b;
+        --danger: #bf616a;
+        --gradient: linear-gradient(135deg, #5e81ac, #81a1c1);
+        --shadow: 0 2px 8px rgba(46,52,64,0.08);
+        --main-bg: #f8f9fa;
+    }
 
-    <FluentMain Style="padding: 16px; margin-left: 200px;">
-        @Body
-    </FluentMain>
+    /* ===== Nord Dark ===== */
+    .layout-wrapper.nord-dark {
+        --accent: #88c0d0;
+        --accent-hover: #81a1c1;
+        --primary-bg: #2e3440;
+        --secondary-bg: #3b4252;
+        --card-bg: #3b4252;
+        --sidebar-bg: #2e3440;
+        --header-bg: #1d2027;
+        --header-text: #eceff4;
+        --text-primary: #eceff4;
+        --text-secondary: #d8dee9;
+        --text-muted: #4c566a;
+        --border: #4c566a;
+        --success: #a3be8c;
+        --warning: #ebcb8b;
+        --danger: #bf616a;
+        --gradient: linear-gradient(135deg, #88c0d0, #81a1c1);
+        --shadow: 0 2px 8px rgba(0,0,0,0.3);
+        --main-bg: #2e3440;
+    }
 
-    <FluentFooter Style="text-align: center; padding: 8px;">
-        <span>状态: 就绪</span>
-    </FluentFooter>
-</FluentLayout>
+    /* ===== Dracula (暗紫配绿) ===== */
+    .layout-wrapper.dracula {
+        --accent: #bd93f9;
+        --accent-hover: #ff79c6;
+        --primary-bg: #282a36;
+        --secondary-bg: #44475a;
+        --card-bg: #44475a;
+        --sidebar-bg: #282a36;
+        --header-bg: #21222c;
+        --header-text: #f8f8f2;
+        --text-primary: #f8f8f2;
+        --text-secondary: #bfbfbf;
+        --text-muted: #6272a4;
+        --border: #44475a;
+        --success: #50fa7b;
+        --warning: #f1fa8c;
+        --danger: #ff5555;
+        --gradient: linear-gradient(135deg, #bd93f9, #ff79c6);
+        --shadow: 0 2px 8px rgba(0,0,0,0.4);
+        --main-bg: #282a36;
+    }
+
+    /* ===== Tokyo Night ===== */
+    .layout-wrapper.tokyo {
+        --accent: #7aa2f7;
+        --accent-hover: #bb9af7;
+        --primary-bg: #1a1b26;
+        --secondary-bg: #24283b;
+        --card-bg: #24283b;
+        --sidebar-bg: #1a1b26;
+        --header-bg: #13141c;
+        --header-text: #c0caf5;
+        --text-primary: #c0caf5;
+        --text-secondary: #a9b1d6;
+        --text-muted: #565f89;
+        --border: #292e42;
+        --success: #9ece6a;
+        --warning: #e0af68;
+        --danger: #f7768e;
+        --gradient: linear-gradient(135deg, #7aa2f7, #bb9af7);
+        --shadow: 0 2px 8px rgba(0,0,0,0.5);
+        --main-bg: #1a1b26;
+    }
+
+    /* ===== Base Layout ===== */
+    .layout-wrapper {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        background-color: var(--main-bg);
+        transition: all 0.3s ease;
+    }
+
+    .app-header {
+        height: 56px;
+        background: var(--header-bg);
+        color: var(--header-text);
+        padding: 0 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .header-brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .brand-icon {
+        font-size: 22px;
+    }
+
+    .app-header h3 {
+        font-size: 18px;
+        font-weight: 600;
+        margin: 0;
+        letter-spacing: 0.5px;
+    }
+
+    .header-actions {
+        display: flex;
+        gap: 16px;
+    }
+
+    .theme-select {
+        padding: 8px 12px;
+        background: var(--secondary-bg);
+        color: var(--header-text);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        font-size: 13px;
+        cursor: pointer;
+    }
+
+    .layout-body {
+        display: flex;
+        flex: 1;
+        overflow: hidden;
+    }
+
+    .sidebar {
+        width: 240px;
+        background: var(--sidebar-bg);
+        border-right: 1px solid var(--border);
+        overflow-y: auto;
+    }
+
+    .main-content {
+        flex: 1;
+        padding: 24px;
+        overflow-y: auto;
+        background: var(--main-bg);
+    }
+
+    .app-footer {
+        height: 36px;
+        background: var(--header-bg);
+        color: var(--text-muted);
+        padding: 0 24px;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        font-size: 12px;
+        border-top: 1px solid var(--border);
+    }
+</style>
+
+@code {
+    private string currentTheme = "nord-dark";
+    private string themeClass => currentTheme;
+}

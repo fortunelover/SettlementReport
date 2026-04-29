@@ -2,86 +2,228 @@
 @using NASettlementReport.Host.Shared.Services
 @inject IFormFactor FormFactor
 
-<PageTitle>北美结算报告系统 - 概览</PageTitle>
+<PageTitle>结算报告系统</PageTitle>
 
-<FluentCard Style="margin-bottom: 16px;">
-    <h2>北美结算报告系统</h2>
-    <p>基于 .NET 10 + Blazor.Maui + Microsoft.FluentUI 的跨平台应用</p>
-    <FluentBadge Appearance="Appearance.Accent">运行于 @factor</FluentBadge>
-    <FluentBadge Appearance="Appearance.Neutral">平台: @platform</FluentBadge>
-</FluentCard>
+<div class="home-container">
+    <!-- 欢迎卡片 -->
+    <div class="hero-card">
+        <div class="hero-content">
+            <h1>结算报告系统</h1>
+            <p class="hero-desc">基于 .NET 10 + Blazor.Maui 构建的跨平台业务应用</p>
+            <div class="hero-badges">
+                <span class="badge-accent">@factor</span>
+                <span class="badge-secondary">@platform</span>
+            </div>
+        </div>
+        <div class="hero-visual">
+            <div class="stat-ring">
+                <div class="ring-value">7</div>
+                <div class="ring-label">步骤</div>
+            </div>
+        </div>
+    </div>
 
-<FluentStack Orientation="Orientation.Horizontal" HorizontalGap="16">
-    <FluentCard Style="width: 300px;">
-        <h3>计算流程</h3>
-        <p>执行7步骤结算报告计算流程</p>
-        <FluentButton Appearance="Appearance.Accent" Href="/calculate">
-            开始计算
-        </FluentButton>
-    </FluentCard>
+    <!-- 快速入口 -->
+    <a href="/workflow" class="action-card">
+        <div class="action-icon">▶</div>
+        <div class="action-content">
+            <div class="action-title">开始北美结算计算</div>
+            <div class="action-desc">执行完整的7步骤业务流程</div>
+        </div>
+        <div class="action-arrow">→</div>
+    </a>
 
-    <FluentCard Style="width: 300px;">
-        <h3>数据管理</h3>
-        <p>管理结算报告、配送货件数据</p>
-        <FluentButton Appearance="Appearance.Accent" Href="/data/settlement">
-            数据管理
-        </FluentButton>
-    </FluentCard>
+    <!-- 统计概览 -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-icon">📦</div>
+            <div class="stat-body">
+                <div class="stat-value">--</div>
+                <div class="stat-label">结算报告</div>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">🚚</div>
+            <div class="stat-body">
+                <div class="stat-value">--</div>
+                <div class="stat-label">配送货件</div>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">📊</div>
+            <div class="stat-body">
+                <div class="stat-value">--</div>
+                <div class="stat-label">预估报告</div>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">📑</div>
+            <div class="stat-body">
+                <div class="stat-value">--</div>
+                <div class="stat-label">汇总报表</div>
+            </div>
+        </div>
+    </div>
+</div>
 
-    <FluentCard Style="width: 300px;">
-        <h3>报表输出</h3>
-        <p>查看和导出汇总报表</p>
-        <FluentButton Appearance="Appearance.Accent" Href="/report/summary">
-            查看报表
-        </FluentButton>
-    </FluentCard>
-</FluentStack>
+<style>
+    .home-container {
+        max-width: 900px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+    }
 
-<FluentCard Style="margin-top: 16px;">
-    <h3>业务流程说明</h3>
-    <FluentTable>
-        <FluentTableHeader>
-            <FluentTableCell>步骤</FluentTableCell>
-            <FluentTableCell>名称</FluentTableCell>
-            <FluentTableCell>说明</FluentTableCell>
-        </FluentTableHeader>
-        <FluentTableRow>
-            <FluentTableCell>Step 1</FluentTableCell>
-            <FluentTableCell>数据预处理</FluentTableCell>
-            <FluentTableCell>站点映射、类目映射</FluentTableCell>
-        </FluentTableRow>
-        <FluentTableRow>
-            <FluentTableCell>Step 2</FluentTableCell>
-            <FluentTableCell>费率计算</FluentTableCell>
-            <FluentTableCell>佣金率、配送费率计算</FluentTableCell>
-        </FluentTableRow>
-        <FluentTableRow>
-            <FluentTableCell>Step 3</FluentTableCell>
-            <FluentTableCell>时间回填</FluentTableCell>
-            <FluentTableCell>配送回填结算时间</FluentTableCell>
-        </FluentTableRow>
-        <FluentTableRow>
-            <FluentTableCell>Step 4</FluentTableCell>
-            <FluentTableCell>配送时间回填</FluentTableCell>
-            <FluentTableCell>结算回填配送时间</FluentTableCell>
-        </FluentTableRow>
-        <FluentTableRow>
-            <FluentTableCell>Step 5</FluentTableCell>
-            <FluentTableCell>预估生成</FluentTableCell>
-            <FluentTableCell>生成预估结算报告</FluentTableCell>
-        </FluentTableRow>
-        <FluentTableRow>
-            <FluentTableCell>Step 6</FluentTableCell>
-            <FluentTableCell>状态标记</FluentTableCell>
-            <FluentTableCell>标记已预估状态</FluentTableCell>
-        </FluentTableRow>
-        <FluentTableRow>
-            <FluentTableCell>Step 7</FluentTableCell>
-            <FluentTableCell>汇总生成</FluentTableCell>
-            <FluentTableCell>生成最终版汇总报表</FluentTableCell>
-        </FluentTableRow>
-    </FluentTable>
-</FluentCard>
+    /* Hero Card */
+    .hero-card {
+        background: var(--gradient);
+        border-radius: 16px;
+        padding: 32px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        color: white;
+    }
+
+    .hero-content h1 {
+        margin: 0 0 8px 0;
+        font-size: 28px;
+        font-weight: 700;
+    }
+
+    .hero-desc {
+        margin: 0 0 16px 0;
+        font-size: 15px;
+        opacity: 0.85;
+    }
+
+    .hero-badges {
+        display: flex;
+        gap: 8px;
+    }
+
+    .badge-accent, .badge-secondary {
+        padding: 6px 14px;
+        border-radius: 20px;
+        font-size: 13px;
+        font-weight: 500;
+    }
+
+    .badge-accent {
+        background: rgba(255,255,255,0.25);
+    }
+
+    .badge-secondary {
+        background: rgba(255,255,255,0.15);
+    }
+
+    .hero-visual {
+        display: flex;
+        align-items: center;
+    }
+
+    .stat-ring {
+        width: 80px;
+        height: 80px;
+        background: rgba(255,255,255,0.2);
+        border-radius: 50%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .ring-value {
+        font-size: 32px;
+        font-weight: 700;
+    }
+
+    .ring-label {
+        font-size: 11px;
+        opacity: 0.7;
+    }
+
+    /* Action Card */
+    .action-card {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 20px 24px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        color: var(--text-primary);
+        text-decoration: none;
+        transition: all 0.2s;
+        cursor: pointer;
+    }
+
+    .action-card:hover {
+        border-color: var(--accent);
+        box-shadow: var(--shadow);
+    }
+
+    .action-icon {
+        width: 48px;
+        height: 48px;
+        background: var(--gradient);
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 20px;
+    }
+
+    .action-title {
+        font-size: 16px;
+        font-weight: 600;
+        margin-bottom: 4px;
+    }
+
+    .action-desc {
+        font-size: 13px;
+        color: var(--text-secondary);
+    }
+
+    .action-arrow {
+        color: var(--text-muted);
+        font-size: 20px;
+        margin-left: auto;
+    }
+
+    /* Stats Grid */
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 16px;
+    }
+
+    .stat-card {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 20px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+    }
+
+    .stat-icon {
+        font-size: 28px;
+    }
+
+    .stat-value {
+        font-size: 24px;
+        font-weight: 700;
+        color: var(--text-primary);
+    }
+
+    .stat-label {
+        font-size: 12px;
+        color: var(--text-secondary);
+    }
+</style>
 
 @code {
     private string factor => FormFactor.GetFormFactor();

@@ -1,43 +1,139 @@
-<FluentNavMenu>
-    <FluentNavGroup Title="首页" Expanded="true">
-        <FluentNavLink Href="/">
-            概览
-        </FluentNavLink>
-    </FluentNavGroup>
+@inject NavigationManager Navigation
+@implements IDisposable
 
-    <FluentNavGroup Title="数据管理" Expanded="false">
-        <FluentNavLink Href="/data/settlement">
-            结算报告
-        </FluentNavLink>
-        <FluentNavLink Href="/data/delivery">
-            配送货件
-        </FluentNavLink>
-        <FluentNavLink Href="/data/estimate">
-            预估报告
-        </FluentNavLink>
-    </FluentNavGroup>
+<nav class="nav-menu">
+    <div class="nav-brand">
+        <span class="nav-title">导航菜单</span>
+    </div>
 
-    <FluentNavGroup Title="计算流程" Expanded="false">
-        <FluentNavLink Href="/calculate">
-            执行计算
-        </FluentNavLink>
-    </FluentNavGroup>
+    <div class="nav-group">
+        <div class="nav-group-title">主要功能</div>
+        <a href="/" class="nav-link @activeClass">
+            <span class="nav-icon">📊</span>
+            <span class="nav-text">系统概览</span>
+        </a>
+        <a href="/workflow" class="nav-link @workflowClass">
+            <span class="nav-icon">⚡</span>
+            <span class="nav-text">北美结算计算</span>
+        </a>
+    </div>
 
-    <FluentNavGroup Title="报表输出" Expanded="false">
-        <FluentNavLink Href="/report/summary">
-            汇总报表
-        </FluentNavLink>
-        <FluentNavLink Href="/report/export">
-            导出报表
-        </FluentNavLink>
-    </FluentNavGroup>
+    <div class="nav-divider"></div>
 
-    <FluentNavGroup Title="系统设置" Expanded="false">
-        <FluentNavLink Href="/settings/database">
-            数据库配置
-        </FluentNavLink>
-        <FluentNavLink Href="/settings/sites">
-            站点配置
-        </FluentNavLink>
-    </FluentNavGroup>
-</FluentNavMenu>
+    <div class="nav-group">
+        <div class="nav-group-title">系统管理</div>
+        <a href="/settings" class="nav-link @settingsClass">
+            <span class="nav-icon">⚙️</span>
+            <span class="nav-text">配置管理</span>
+        </a>
+    </div>
+</nav>
+
+<style>
+    .nav-menu {
+        padding: 16px;
+    }
+
+    .nav-brand {
+        padding: 8px 12px;
+        margin-bottom: 20px;
+    }
+
+    .nav-title {
+        font-size: 11px;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+
+    .nav-group {
+        margin-bottom: 20px;
+    }
+
+    .nav-group-title {
+        font-size: 11px;
+        color: var(--text-muted);
+        padding: 8px 12px;
+        margin-bottom: 4px;
+    }
+
+    .nav-link {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 14px;
+        color: var(--text-secondary);
+        text-decoration: none;
+        border-radius: 8px;
+        margin: 2px 0;
+        transition: all 0.2s ease;
+    }
+
+    .nav-link:hover {
+        background: var(--secondary-bg);
+        color: var(--text-primary);
+    }
+
+    .nav-link.active {
+        background: var(--gradient);
+        color: white;
+    }
+
+    .nav-link.active:hover {
+        opacity: 0.9;
+    }
+
+    .nav-icon {
+        font-size: 18px;
+        width: 24px;
+        text-align: center;
+    }
+
+    .nav-text {
+        font-size: 14px;
+        font-weight: 500;
+    }
+
+    .nav-divider {
+        height: 1px;
+        background: var(--border);
+        margin: 16px 8px;
+    }
+</style>
+
+@code {
+    private string currentPath = "";
+    private string activeClass => currentPath == "" || currentPath == "/" ? "active" : "";
+    private string workflowClass => currentPath == "workflow" ? "active" : "";
+    private string settingsClass => currentPath == "settings" ? "active" : "";
+
+    protected override void OnInitialized()
+    {
+        currentPath = GetRelativePath();
+        Navigation.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        currentPath = GetRelativePath();
+        StateHasChanged();
+    }
+
+    private string GetRelativePath()
+    {
+        try
+        {
+            var uri = new Uri(Navigation.Uri);
+            return uri.AbsolutePath.TrimStart('/');
+        }
+        catch
+        {
+            return "";
+        }
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+    }
+}

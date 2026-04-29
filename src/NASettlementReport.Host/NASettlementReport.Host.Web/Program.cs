@@ -2,6 +2,7 @@ using NASettlementReport.Host.Web.Components;
 using NASettlementReport.Host.Shared.Services;
 using NASettlementReport.Host.Web.Services;
 using Microsoft.FluentUI.AspNetCore.Components;
+using NASettlementReport.Core.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,6 +15,9 @@ builder.Services.AddFluentUIComponents();
 
 // Add device-specific services used by the NASettlementReport.Host.Shared project
 builder.Services.AddSingleton<IFormFactor, FormFactor>();
+
+// Add configuration persistence service
+builder.Services.AddSingleton<ConfigPersistenceService>();
 
 var app = builder.Build();
 
